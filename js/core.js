@@ -77,12 +77,11 @@ function ic(n,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 2
 /* v4 agrega (todos opcionales, nada se borra ni se renombra):
    - item.dia, item.pago, item.tarjeta      día de vencimiento, medio de pago y tarjeta
    - S.presup {global,cats}                 presupuesto mensual y límites por categoría
-   - meta.acum, meta.mensual, meta.cat, meta.aportes   seguimiento de metas
-   - S.cardMap {comercio → categoría}      lo que elegiste al cargar resúmenes de tarjeta (opcional) */
+   - meta.acum, meta.mensual, meta.cat, meta.aportes   seguimiento de metas */
 var STATE_V=4;
 function emptyState(){
   var d=new Date(),ini=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  return {v:STATE_V,config:{inicio:ini,ahorro:0,uso:0,meses:12,sobrante:true},items:[],cats:{ingreso:[],egreso:[]},view:null,conf:{},metas:[],presup:{global:0,cats:{}},cardMap:{}};
+  return {v:STATE_V,config:{inicio:ini,ahorro:0,uso:0,meses:12,sobrante:true},items:[],cats:{ingreso:[],egreso:[]},view:null,conf:{},metas:[],presup:{global:0,cats:{}}};
 }
 var S=emptyState();
 function ensureState(){
@@ -93,7 +92,7 @@ function ensureState(){
   if(!S.metas)S.metas=[];
   if(!S.presup)S.presup={global:0,cats:{}};
   if(!S.presup.cats)S.presup.cats={};
-  if(!S.cardMap||typeof S.cardMap!=='object')S.cardMap={}; // comercio → categoría que elegiste al cargar resúmenes de tarjeta
+  delete S.cardMap; // se usó un día para recordar categorías por comercio; ya no hace falta
   if(!(S.presup.global>=0))S.presup.global=0;
   if(S.config.sobrante===undefined)S.config.sobrante=true;
   S.items=S.items.filter(function(i){return i&&i.id&&i.inicio&&(i.tipo==='ingreso'||i.tipo==='egreso')});
@@ -308,9 +307,7 @@ function mergeInto(inc){
   var mids={};S.metas.forEach(function(m){mids[m.id]=1});
   inc.metas.forEach(function(m){if(!mids[m.id])S.metas.push(m)});
   Object.keys(inc.presup.cats).forEach(function(k){if(!(S.presup.cats[k]>0))S.presup.cats[k]=inc.presup.cats[k]});
-  if(!(S.presup.global>0))S.presup.global=inc.presup.global;
-  Object.keys(inc.cardMap||{}).forEach(function(k){if(!S.cardMap[k])S.cardMap[k]=inc.cardMap[k]});
-  ensureState();
+  if(!(S.presup.global>0))S.presup.global=inc.presup.global;  ensureState();
   return {added:added,skipped:skipped};
 }
 function snapshotBefore(){var raw=lsGet(DATA_PREFIX+session.user);if(raw)lsSet(DATA_PREFIX+session.user+'-preimport',raw)}

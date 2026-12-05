@@ -243,7 +243,7 @@ t('resumen: cargado al plan reproduce el saldo del resumen y las «cuotas a venc
   R.aVencer.forEach(function(a,j){eq(rowAt(ym('2027-04')+j).gas,a.monto,'mes '+(j+1)+' = «Cuotas a vencer»')});
 });
 t('resumen: el resumen del mes siguiente no duplica las cuotas ya cargadas',function(){
-  fresh('2027-01');S.cardMap={};var R=parseA();
+  fresh('2027-01');var R=parseA();
   buildRows(R,{mes:'vto',modo:'detalle',tarjeta:'Demo',catDef:'Tarjeta',catCargo:'Tarjeta'}).forEach(function(r){item({tipo:'egreso',cat:'Tarjeta',desc:r.desc,inicio:r.inicio,monto:r.monto,cuotas:r.cuotas,tarjeta:'Demo'})});
   var txt2=TXT_A.replace('CIERRE ACTUAL: 12 MAR 27','CIERRE ACTUAL: 12 ABR 27').replace('24 MAR 27 11.600,00','24 ABR 27 11.600,00').replace('C.03/06','C.04/06').replace('C.02/03','C.03/03').replace('C.01/02','C.02/02');
   var R2=parseResumen(linesFromText(txt2)),d={R:R2,tarjeta:'Demo',mes:'vto',modo:'detalle',sel:{},over:{}},rows=ccRows(d);
@@ -253,18 +253,53 @@ t('resumen: el resumen del mes siguiente no duplica las cuotas ya cargadas',func
   is(rows.filter(function(r){return r.on}).length,2,'por defecto solo se marca lo nuevo');
 });
 t('resumen: algo parecido cargado a mano se avisa y no se tilda solo',function(){
-  fresh('2027-01');S.cardMap={};var R=parseA();
+  fresh('2027-01');var R=parseA();
   item({tipo:'egreso',cat:'Tarjeta',desc:'mi compra',inicio:'2027-01',monto:5000,cuotas:6,tarjeta:'Demo'});
   var rows=ccRows({R:R,tarjeta:'Demo',mes:'vto',modo:'detalle',sel:{},over:{}});
   is(rows[0].dup,'parecido');is(rows[0].on,false);is(rows[1].dup,'');is(rows[1].on,true);
 });
-t('resumen: la categoría elegida se recuerda por comercio',function(){
-  fresh('2027-01');S.cardMap={'tienda uno':'Hogar'};cc.catDef='Tarjeta';cc.catCargo='Tarjeta';
-  var rows=ccRows({R:parseA(),tarjeta:'Demo',mes:'vto',modo:'detalle',sel:{},over:{}});
-  is(rows[0].cat,'Hogar');is(rows[1].cat,'Tarjeta');is(rows[4].cat,'Tarjeta');
+function dPlan(sel){return {R:parseA(),tarjeta:'Demo',mes:'vto',modo:'detalle',sel:sel||{},rm:{}}}
+function planOps(d){var rows=ccRows(d);return ccPlanned(d,rows).map(function(p){return {id:p.id,P:p.P,whole:p.whole}})}
+t('resumen: lo planificado de esa tarjeta en el mes del resumen se detecta (y lo confirmado, otra tarjeta u otra categoría no)',function(){
+  fresh('2027-01');cc.catDef='Tarjeta';cc.catCargo='Tarjeta';
+  var a=item({tipo:'egreso',cat:'Tarjeta',desc:'estimado',inicio:'2027-03',monto:9000,cuotas:1,tarjeta:'Demo'});
+  var b=item({tipo:'egreso',cat:'Tarjeta',desc:'resumen mensual',inicio:'2027-01',monto:7000,cuotas:0,tarjeta:'Demo'});
+  var c=item({tipo:'egreso',cat:'Tarjeta',desc:'confirmado',inicio:'2027-03',monto:500,cuotas:1,tarjeta:'Demo'});S.conf[c.id+'|2027-03']={m:480};
+  item({tipo:'egreso',cat:'Tarjeta',desc:'otra tarjeta',inicio:'2027-03',monto:800,cuotas:1,tarjeta:'Otra'});
+  item({tipo:'egreso',cat:'Alquiler',desc:'alquiler',inicio:'2027-01',monto:300,cuotas:0});
+  var w=item({tipo:'egreso',cat:'Tarjeta',desc:'sin tarjeta indicada',inicio:'2027-03',monto:1000,cuotas:1});
+  var d=dPlan(),rows=ccRows(d),plan=ccPlanned(d,rows),ids=plan.map(function(p){return p.id}).sort();
+  is(ids.join(','),[a.id,b.id,w.id].sort().join(','));
+  is(plan.filter(function(p){return p.id===a.id})[0].how,'borra');is(plan.filter(function(p){return p.id===b.id})[0].how,'mes');
 });
-t('resumen: cardMap se completa al migrar y no rompe copias viejas',function(){
-  S=JSON.parse(JSON.stringify(emptyState()));delete S.cardMap;ensureState();is(typeof S.cardMap,'object');
+t('resumen: al cargar, lo planificado de ese mes se quita y la deuda no se duplica',function(){
+  fresh('2027-01');cc.catDef='Tarjeta';cc.catCargo='Tarjeta';var R=parseA();
+  var a=item({tipo:'egreso',cat:'Tarjeta',desc:'estimado',inicio:'2027-03',monto:9000,cuotas:1,tarjeta:'Demo'});
+  var b=item({tipo:'egreso',cat:'Tarjeta',desc:'resumen mensual',inicio:'2027-01',monto:7000,cuotas:0,tarjeta:'Demo'});
+  eq(rowAt(ym('2027-03')).gas,16000);
+  var r=ccApplyRemovals(planOps(dPlan()));is(r.n,2);eq(r.sum,16000);
+  buildRows(R,{mes:'vto',modo:'detalle',tarjeta:'Demo',catDef:'Tarjeta',catCargo:'Tarjeta'}).forEach(function(x){item({tipo:'egreso',cat:'Tarjeta',desc:x.desc,inicio:x.inicio,monto:x.monto,cuotas:x.cuotas,tarjeta:'Demo'})});
+  eq(rowAt(ym('2027-03')).gas,R.saldo,'marzo = solo el resumen');
+  eq(rowAt(ym('2027-02')).gas,7000+5000+3000,'meses anteriores intactos');
+  eq(rowAt(ym('2027-04')).gas,7000+10000,'lo mensual sigue después de ese mes, más las cuotas del resumen');
+  is(S.items.some(function(i){return i.id===a.id}),false);
+});
+t('resumen: cortar un mes de una serie conserva los demás meses y las confirmaciones posteriores',function(){
+  fresh('2027-01');cc.catDef='Tarjeta';cc.catCargo='Tarjeta';
+  var s=item({tipo:'egreso',cat:'Tarjeta',desc:'serie ajena',inicio:'2027-01',monto:1234,cuotas:6,tarjeta:'Demo'});S.conf[s.id+'|2027-05']={m:1200};
+  ccApplyRemovals([{id:s.id,P:ym('2027-03'),whole:false}]);
+  eq(rowAt(ym('2027-02')).gas,1234);eq(rowAt(ym('2027-03')).gas,0);eq(rowAt(ym('2027-04')).gas,1234);eq(rowAt(ym('2027-06')).gas,1234);eq(rowAt(ym('2027-07')).gas,0);
+  eq(rowAt(ym('2027-05')).gasR,1200,'la confirmación de mayo sigue');
+});
+t('resumen: una serie parecida que sí se carga se reemplaza entera (no queda a medias)',function(){
+  fresh('2027-01');cc.catDef='Tarjeta';cc.catCargo='Tarjeta';
+  var m=item({tipo:'egreso',cat:'Tarjeta',desc:'mi compra',inicio:'2027-01',monto:5000,cuotas:6,tarjeta:'Demo'});
+  var ops=planOps(dPlan());is(ops.filter(function(o){return o.id===m.id})[0].whole,false,'sin tildar la fila solo se corta el mes');
+  ops=planOps(dPlan({c0:true}));is(ops.filter(function(o){return o.id===m.id})[0].whole,true);
+  ccApplyRemovals(ops);is(S.items.some(function(i){return i.id===m.id}),false);
+});
+t('resumen: las copias con cardMap de la versión anterior se limpian sin romper nada',function(){
+  S=JSON.parse(JSON.stringify(emptyState()));S.cardMap={x:'y'};ensureState();is(S.cardMap,undefined);is(S.v,4);
 });
 
 var ul=document.getElementById('out'),ok=0;

@@ -27,7 +27,8 @@ Botón **Resumen de tarjeta** en *Movimientos* y en *Cuotas*. Elegís (o arrastr
 - **Cómo se carga:** *Detalle por consumo* (cada compra en cuotas queda como financiación que empezó en su cuota 1, así aparece en «Cuotas» y el resumen del mes siguiente **no se duplica**) o *Un solo egreso* con el saldo.
 - Impuestos e intereses se juntan en un egreso. Los consumos en dólares y los créditos no se cargan y se avisan.
 - **Sin duplicar:** lo ya cargado se marca «Ya cargado» y no se vuelve a agregar; si hay una cuota parecida cargada a mano se avisa y no se tilda sola.
-- La categoría que elegís para cada comercio se recuerda para el próximo resumen.
+- **Sin duplicar la deuda:** el resumen trae lo que realmente cobra el banco, así que lo que ya tenías **planificado de esa tarjeta en el mes del resumen** se quita al cargarlo (se muestra antes, tildado, y podés destildar lo que quieras conservar). Un movimiento de un solo mes se borra; uno que se repite o tiene varias cuotas pierde solo ese mes y sigue en los demás; una serie parecida que sí cargás se reemplaza entera. Lo que ya confirmaste con monto real no se toca.
+- La tabla de revisión muestra, por compra: cantidad de cuotas, monto, primera y última cuota.
 - Si el PDF tiene clave (muchos bancos usan el DNI) la pide al abrirlo; no se guarda.
 - Para leer PDF usa [pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174 (Mozilla, Apache-2.0) incluido en `vendor/pdfjs/`; se descarga solo al abrir este panel.
 
