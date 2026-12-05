@@ -189,7 +189,15 @@ dl.kv dt{font-size:12px;color:var(--muted)}
 dl.kv dd{margin:0;font-weight:600;color:var(--ink);font-size:14.5px}
 .fin-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .fin-h b{display:block;color:var(--ink);font-size:16px}.fin-h small{color:var(--muted)}
-.fin-n{margin:12px 0 4px;color:var(--muted)}.fin-n b{color:var(--ink);font-size:22px}
+.fin-n{margin:12px 0 4px;color:var(--muted);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.fin-n b{color:var(--ink);font-size:22px}
+/* tarjeta de cuota plegable: cerrada muestra solo nombre, monto y progreso */
+.fin-tg{width:100%;background:transparent;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;align-items:center;border-radius:8px}
+.fin-tg:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.fin-t{flex:1;min-width:0}.fin-t b{overflow-wrap:anywhere}.fin-t small{display:block}
+.fin-m{text-align:right;font-weight:700;color:var(--ink);font-size:16px;white-space:nowrap}.fin-m small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.fin-chev{display:grid;place-items:center;color:var(--muted);transition:transform .18s ease;flex:none}
+.card.fin.open .fin-chev{transform:rotate(90deg)}
+.fin-tg:hover .fin-chev{color:var(--accent)}
 details.plan{border-top:1px solid var(--line);padding-top:8px;margin-bottom:10px}
 details.plan summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--accent)}
 .aporte{display:flex;gap:8px;margin:12px 0 6px;align-items:center}

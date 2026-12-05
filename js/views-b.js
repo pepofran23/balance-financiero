@@ -2,7 +2,7 @@
 'use strict';
 
 /* ---------- cuotas ---------- */
-var cu={showEnd:false,tarjeta:''};
+var cu={showEnd:false,tarjeta:'',open:{}}; // open: financiaciones con el detalle desplegado (por defecto todas colapsadas)
 function renderCuotas(){
   var TJ=tarjetasEnCuotas();
   if(cu.tarjeta==='__none'?!TJ.none:(cu.tarjeta&&!TJ.cards.some(function(c){return normTxt(c.name)===normTxt(cu.tarjeta)})))cu.tarjeta=''; // la tarjeta elegida ya no existe
@@ -21,15 +21,16 @@ function renderCuotas(){
   h+='</div>';
   var win=B.rows.filter(function(x){return x.idx>=NOW&&x.idx<NOW+18});
   if(R.n&&win.length)h+='<div class="card"><div class="card-h"><h3>Comprometido por mes</h3><span class="note">Cuotas que ya tenés cargadas, próximos 18 meses'+(cu.tarjeta?' · '+esc(cu.tarjeta==='__none'?'sin tarjeta indicada':cu.tarjeta):'')+'</span></div>'+bars(win,[{label:'En cuotas',color:'var(--bar-out)',get:function(r){return cu.tarjeta?sumBy(r.egr.filter(function(x){return !x.ah&&x.it.cuotas>0&&cardMatch(x.it,cu.tarjeta)}),function(x){return x.monto}):r.cuo}}],'Cuotas comprometidas por mes',{mark:NOW,h:190})+'</div>';
-  h+='<div class="toolbar"><h3 class="ptitle sm">Detalle</h3><label class="check"><input type="checkbox" id="cu-end"'+(cu.showEnd?' checked':'')+'> Mostrar terminadas'+(ended?' ('+ended+')':'')+'</label></div>';
+  h+='<div class="toolbar"><h3 class="ptitle sm">Detalle</h3>'+(list.length?'<div class="actions"><button class="btn ghost sm" type="button" data-act="cu-open-all">Desplegar todas</button><button class="btn ghost sm" type="button" data-act="cu-close-all">Colapsar todas</button></div>':'')+'<label class="check"><input type="checkbox" id="cu-end"'+(cu.showEnd?' checked':'')+'> Mostrar terminadas'+(ended?' ('+ended+')':'')+'</label></div>';
   if(!list.length)h+='<div class="card">'+emptyBox('card','Todavía no hay cuotas','Cargá una compra en cuotas con su valor, cuántas son y en cuál vas. Ejemplo: un electrodoméstico en 3 cuotas, hoy en la 2.','<button class="btn" type="button" data-act="new-cuota">Nueva financiación</button>')+'</div>';
   else{
     h+='<div class="cols c-fin">';
     list.forEach(function(f){
-      var i=f.it,estPill=f.est==='activa'?pill('En curso','acc'):(f.est==='futura'?pill('Por empezar','warn'):pill('Terminada','pos'));
-      h+='<div class="card fin"><div class="fin-h"><div><b>'+esc(i.desc||i.cat)+'</b><small>'+esc(i.cat)+(i.tarjeta?' · '+esc(i.tarjeta):'')+(i.pago?' · '+esc(i.pago):'')+'</small></div>'+estPill+'</div>';
-      h+='<div class="fin-n">'+(f.est==='activa'?'Cuota <b>'+f.actual+'</b> de '+f.N:(f.est==='futura'?'Empieza en <b>'+esc(labL(f.s))+'</b>':'<b>'+f.N+'</b> de '+f.N+' pagadas'))+'</div>';
+      var i=f.it,estPill=f.est==='activa'?pill('En curso','acc'):(f.est==='futura'?pill('Por empezar','warn'):pill('Terminada','pos')),open=!!cu.open[i.id];
+      h+='<div class="card fin'+(open?' open':'')+'"><button type="button" class="fin-h fin-tg" data-cutg="'+esc(i.id)+'" aria-expanded="'+open+'"><span class="fin-chev">'+ic('chev')+'</span><span class="fin-t"><b>'+esc(i.desc||i.cat)+'</b><small>'+esc(i.cat)+(i.tarjeta?' · '+esc(i.tarjeta):'')+(i.pago?' · '+esc(i.pago):'')+'</small></span><span class="fin-m">'+money2(i.monto)+'<small>por cuota</small></span></button>';
+      h+='<div class="fin-n">'+(f.est==='activa'?'Cuota <b>'+f.actual+'</b> de '+f.N:(f.est==='futura'?'Empieza en <b>'+esc(labL(f.s))+'</b>':'<b>'+f.N+'</b> de '+f.N+' pagadas'))+' '+estPill+'</div>';
       h+=progress(f.pag/f.N,f.est==='terminada'?'pos':'');
+      if(!open){h+='</div>';return}
       h+='<dl class="kv"><div><dt>Valor de la cuota</dt><dd>'+money2(i.monto)+'</dd></div><div><dt>Total de la compra</dt><dd>'+money2(f.total)+'</dd></div><div><dt>Pagado</dt><dd>'+money2(f.pagado)+'</dd></div><div><dt>Saldo pendiente</dt><dd class="'+(f.saldo>0?'neg':'pos')+'">'+money2(f.saldo)+'</dd></div><div><dt>Cuotas pagadas</dt><dd>'+f.pag+' de '+f.N+'</dd></div><div><dt>Cuotas pendientes</dt><dd>'+f.pend+'</dd></div><div><dt>Primera cuota</dt><dd>'+esc(labL(f.s))+'</dd></div><div><dt>Última cuota</dt><dd>'+esc(labL(f.fin))+'</dd></div>'+(i.dia?'<div><dt>Vence el día</dt><dd>'+i.dia+'</dd></div>':'')+'<div><dt>Comprometido por mes</dt><dd>'+(f.est==='terminada'?money2(0):money2(i.monto))+'</dd></div></dl>';
       var rows=Math.min(f.N,60),det='';
       for(var k=1;k<=rows;k++){

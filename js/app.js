@@ -84,6 +84,7 @@ document.addEventListener('click',function(e){
     var k=b.getAttribute('data-addcat'),ix=k.indexOf('|');
     openCats[k]=true;newForm(k.slice(0,ix),k.slice(ix+1));return;
   }
+  if((b=t.closest('[data-cutg]'))){var cid=b.getAttribute('data-cutg');cu.open[cid]=!cu.open[cid];renderCuotas();var nb=document.querySelector('[data-cutg="'+cid+'"]');if(nb)nb.focus();return}
   if((b=t.closest('[data-edit]'))){startEdit(b.getAttribute('data-edit'));return}
   if((b=t.closest('[data-del]'))){var id=b.getAttribute('data-del');armDelete(b,'i',id,function(){deleteItem(id)});return}
   if((b=t.closest('[data-editmeta]'))){
@@ -115,6 +116,8 @@ document.addEventListener('click',function(e){
     else if(act==='new-mov')newForm('egreso','');
     else if(act==='new-card')openResumenes();
     else if(act==='cu-card-all'){cu.tarjeta='';renderCuotas()}
+    else if(act==='cu-open-all'){financiaciones(NOW,cu.tarjeta).forEach(function(f){cu.open[f.it.id]=true});renderCuotas()}
+    else if(act==='cu-close-all'){cu.open={};renderCuotas()}
     else if(act==='new-cuota'){var tj=S.cats.egreso.filter(function(c){return !c.ahorro&&/tarjeta/i.test(c.name)})[0];newForm('egreso',tj?tj.name:'','cuotas')}
     else if(act==='new-fijo'){var fj=S.cats.egreso.filter(function(c){return c.fija&&!c.ahorro})[0];newForm('egreso',fj?fj.name:'','mensual')}
     else if(act==='suggest-all'){sugerir('ingreso');sugerir('egreso');persist();renderAll();toast('Categorías sugeridas agregadas','ok')}
