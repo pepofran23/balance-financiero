@@ -113,6 +113,7 @@ document.addEventListener('click',function(e){
     if(act==='csv')doExport('balance','csv');
     else if(act==='menu')document.body.classList.toggle('nav-open');
     else if(act==='new-mov')newForm('egreso','');
+    else if(act==='new-card')openResumenes();
     else if(act==='new-cuota'){var tj=S.cats.egreso.filter(function(c){return !c.ahorro&&/tarjeta/i.test(c.name)})[0];newForm('egreso',tj?tj.name:'','cuotas')}
     else if(act==='new-fijo'){var fj=S.cats.egreso.filter(function(c){return c.fija&&!c.ahorro})[0];newForm('egreso',fj?fj.name:'','mensual')}
     else if(act==='suggest-all'){sugerir('ingreso');sugerir('egreso');persist();renderAll();toast('Categorías sugeridas agregadas','ok')}
@@ -139,7 +140,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){
   var el=e.target;if(!el||!el.matches)return;
-  if(e.key==='Escape'){if(form.open){closeForm();return}document.body.classList.remove('nav-open');return}
+  if(e.key==='Escape'){if(cc.open){closeResumenes();return}if(form.open){closeForm();return}document.body.classList.remove('nav-open');return}
   if(e.key==='Tab'&&form.open){
     var f=$$('#modal button:not([disabled]),#modal input:not([disabled]),#modal select:not([disabled])').filter(function(x){return x.offsetParent!==null});
     if(f.length){

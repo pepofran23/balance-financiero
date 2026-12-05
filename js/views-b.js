@@ -6,7 +6,7 @@ var cu={showEnd:false};
 function renderCuotas(){
   var el=$('#v-cuotas'),all=financiaciones(NOW),list=all.filter(function(f){return cu.showEnd||f.est!=='terminada'}),R=finResumen(NOW),B=computeBase(),h='';
   var ended=all.length-all.filter(function(f){return f.est!=='terminada'}).length;
-  h+=pageHead('Cuotas y financiaciones','Cada compra en cuotas alimenta sola los meses futuros del plan. La cuota del mes se cuenta como pagada.','<button class="btn" type="button" data-act="new-cuota">'+ic('plus')+'Nueva financiación</button>');
+  h+=pageHead('Cuotas y financiaciones','Cada compra en cuotas alimenta sola los meses futuros del plan. La cuota del mes se cuenta como pagada.','<button class="btn ghost" type="button" data-act="new-card">'+ic('upload')+'Resumen de tarjeta</button><button class="btn" type="button" data-act="new-cuota">'+ic('plus')+'Nueva financiación</button>');
   h+='<div class="tiles">';
   h+=kpi('card','Cuotas activas',String(R.activas),R.n-R.activas>0?(R.n-R.activas)+' por empezar':'En curso este mes','','acc');
   h+=kpi('clock','Comprometido este mes',moneyX(R.mes),'Suma de las cuotas de '+labL(NOW),'','neg');

@@ -125,7 +125,7 @@ var openCats={};
 function renderMov(){
   var el=$('#v-movimientos'),h='';
   selIdx=clampIdx(selIdx);
-  h+=pageHead('Movimientos','Ingresos, egresos, cuotas y ahorros. Editá una serie y cambia desde el mes que elijas.','<button class="btn" type="button" data-act="new-mov">'+ic('plus')+'Nuevo movimiento</button>');
+  h+=pageHead('Movimientos','Ingresos, egresos, cuotas y ahorros. Editá una serie y cambia desde el mes que elijas.','<button class="btn ghost" type="button" data-act="new-card">'+ic('upload')+'Resumen de tarjeta</button><button class="btn" type="button" data-act="new-mov">'+ic('plus')+'Nuevo movimiento</button>');
   h+='<div class="toolbar"><div class="seg" role="group" aria-label="Vista"><button type="button" data-mvmode="mes" aria-pressed="'+(mv.mode==='mes')+'">Lista</button><button type="button" data-mvmode="cat" aria-pressed="'+(mv.mode==='cat')+'">Por categoría</button></div></div>';
   if(mv.mode==='mes')h+='<div id="mv-list"></div>';
   else{

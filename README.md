@@ -17,6 +17,20 @@ Aplicación web de una sola página para planificar ingresos, egresos, cuotas y 
 | **Informes** | Ingresos y egresos por mes, evolución del ahorro, egresos por categoría, comparación entre dos meses, deudas y **exportación a CSV y Excel**. |
 | **Ajustes y datos** | Parámetros de cálculo, copias de seguridad, importación/exportación, traer datos desde Google Sheets. |
 
+## Resúmenes de tarjeta (PDF)
+
+Botón **Resumen de tarjeta** en *Movimientos* y en *Cuotas*. Elegís (o arrastrás) uno o varios PDF y la app los lee **en tu navegador**: el archivo no se sube a ningún lado. Probado con resúmenes de **Bancor (Mastercard)** y **Macro (Visa)**.
+
+- Lee cierre, vencimiento, saldo, pago mínimo, cada consumo (fecha, comercio, monto y cuota «6/12»), impuestos e intereses, y el cuadro «Cuotas a vencer».
+- Antes de cargar muestra todo para revisar y **controla** que los consumos sumen lo que dice el resumen y que las cuotas que siguen coincidan con «Cuotas a vencer».
+- **Mes:** por defecto cada egreso va al mes del *vencimiento* (cuando lo pagás); podés elegir el mes de cierre.
+- **Cómo se carga:** *Detalle por consumo* (cada compra en cuotas queda como financiación que empezó en su cuota 1, así aparece en «Cuotas» y el resumen del mes siguiente **no se duplica**) o *Un solo egreso* con el saldo.
+- Impuestos e intereses se juntan en un egreso. Los consumos en dólares y los créditos no se cargan y se avisan.
+- **Sin duplicar:** lo ya cargado se marca «Ya cargado» y no se vuelve a agregar; si hay una cuota parecida cargada a mano se avisa y no se tilda sola.
+- La categoría que elegís para cada comercio se recuerda para el próximo resumen.
+- Si el PDF tiene clave (muchos bancos usan el DNI) la pide al abrirlo; no se guarda.
+- Para leer PDF usa [pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174 (Mozilla, Apache-2.0) incluido en `vendor/pdfjs/`; se descarga solo al abrir este panel.
+
 ## Cuentas y privacidad
 
 - La app arranca vacía, sin datos ni categorías cargadas.
@@ -44,13 +58,16 @@ js/views-a.js       inicio y movimientos (con el formulario)
 js/views-b.js       cuotas y gastos fijos
 js/views-c.js       balance, ahorros, plan vs real y metas
 js/views-d.js       informes, exportación y ajustes
+js/resumenes.js     lectura de resúmenes de tarjeta en PDF (extracción, interpretación, propuesta)
+js/resumenes-ui.js  pantalla para revisar y cargar los resúmenes
 js/app.js           navegación y eventos
+vendor/pdfjs/       pdf.js 3.11.174 (lector de PDF, solo se carga al usarlo)
 tests/calc-tests.html   pruebas del motor de cálculo
 ```
 
 ## Pruebas
 
-Abrí `tests/calc-tests.html` en el navegador (servido por HTTP, por ejemplo con GitHub Pages: `/tests/calc-tests.html`). Verifica cuotas (incluido el caso cuota 2/3 de $83.029,17), balance, real contra plan, deuda, presupuesto, metas, edición de series recurrentes, migración v3 → v4, importación sin duplicados y lectura de montos. El título de la pestaña indica `TESTS OK n/n`.
+Abrí `tests/calc-tests.html` en el navegador (servido por HTTP, por ejemplo con GitHub Pages: `/tests/calc-tests.html`). Verifica cuotas (incluido el caso cuota 2/3 de $83.029,17), balance, real contra plan, deuda, presupuesto, metas, edición de series recurrentes, migración v3 → v4, importación sin duplicados, lectura de montos y **lectura de resúmenes de tarjeta** (con datos inventados en el mismo formato de Bancor y Macro: cabecera, cuotas k/n, columnas de pesos y dólares, controles, mes de imputación, no duplicar al mes siguiente). El título de la pestaña indica `TESTS OK n/n`.
 
 ## Uso local
 
