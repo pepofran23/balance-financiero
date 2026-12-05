@@ -20,7 +20,13 @@ function syLoad(u){try{return JSON.parse(lsGet(syKey(u))||'null')}catch(e){retur
 function sySave(){if(sy.rec&&session)lsSet(syKey(session.user),JSON.stringify(sy.rec))}
 function syForget(u){lsDel(syKey(u));lsDel(DATA_PREFIX+u+'-presync')}
 function syNorm(e){return String(e||'').trim().toLowerCase()}
-function syEmailOk(e){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)}
+/* El servicio exige un email, pero la persona entra solo con su usuario: el email interno se arma a partir del usuario
+   (huella SHA-256) y usa un dominio que no existe, así nunca recibe correos. */
+var SYNC_DOMAIN='bf-sync.local';
+function syEmailOf(user){
+  return crypto.subtle.digest('SHA-256',enc.encode('bf-user|'+normUser(user))).then(function(h){return 'bf'+syHex(h).slice(0,40)+'@'+SYNC_DOMAIN});
+}
+function syUserOk(u){return /^[a-z0-9._-]{3,30}$/.test(u)}
 function usrErr(m){var e=new Error(m);e.user=true;return e}
 function syMsg(t,kind){sy.msg=t?{t:t,k:kind||'info'}:null;syUI()}
 
@@ -215,18 +221,19 @@ function syConflict(full,p,auto){
 }
 
 /* ---------- activar en este dispositivo (cuenta ya abierta) ---------- */
-function syEnable(email,p){
-  var rec=getUsers()[session.user];
+function syEnable(p){
+  var rec=getUsers()[session.user],email;
   syMsg('Conectando…');
   return deriveKey(p,unb64(rec.salt)).then(function(k){return decryptJson(k,rec.check)}).then(null,function(){throw usrErr('La clave no es correcta.')})
-  .then(function(){return syAuthPass(p,email)})
+  .then(function(){return syEmailOf(session.user)})
+  .then(function(em){email=em;return syAuthPass(p,email)})
   .then(function(ap){
     return syReq('POST','/auth/v1/signup',{email:email,password:ap}).then(null,function(e){
       if(e.offline)throw e;
       if(e.status===422||e.status===400||/already|registered/i.test(String(e.code)+e.message)){
         return syReq('POST','/auth/v1/token?grant_type=password',{email:email,password:ap}).then(null,function(e2){
           if(e2.offline)throw e2;
-          throw usrErr('Ese email ya tiene una cuenta de sincronización con otra clave.');
+          throw usrErr('El usuario «'+session.user+'» ya existe en la nube con otra clave. Usá la misma clave que tiene en tu otro dispositivo, o elegí otro usuario.');
         });
       }
       throw e;
@@ -264,17 +271,17 @@ function syWipeCloud(){
 
 /* ---------- ingresar desde la nube en un dispositivo nuevo ---------- */
 function syLoginSubmit(){
-  var email=syNorm($('#au-email').value),p=$('#au-pass').value,btn=$('#au-go');
+  var user=normUser($('#au-user').value),p=$('#au-pass').value,btn=$('#au-go'),email;
   if(!(window.crypto&&crypto.subtle)){authMsg('Este navegador no tiene el cifrado necesario. Abrí la app con HTTPS en un navegador actualizado.');return}
-  if(!syEmailOk(email)){authMsg('Escribí el email que usaste para activar la sincronización.');return}
+  if(!syUserOk(user)){authMsg('Escribí tu usuario (3 a 30 letras, números, punto, guion o guion bajo).');return}
   if(!p){authMsg('Escribí tu clave.');return}
   btn.disabled=true;authMsg('Conectando…',true);
   var tk=null,row=null,key=null;
-  syAuthPass(p,email).then(function(ap){
+  syEmailOf(user).then(function(em){email=em;return syAuthPass(p,email)}).then(function(ap){
     return syReq('POST','/auth/v1/token?grant_type=password',{email:email,password:ap});
   }).then(null,function(e){
     if(e.offline)throw usrErr('Sin conexión a internet.');
-    throw usrErr('Email o clave incorrectos, o ese email todavía no activó la sincronización.');
+    throw usrErr('Usuario o clave incorrectos, o ese usuario todavía no activó la sincronización.');
   }).then(function(j){
     tk=syTokens(j);
     return syReq('GET','/rest/v1/bf_datos?select=version,salt,data,updated_at',null,tk.access);
@@ -286,8 +293,7 @@ function syLoginSubmit(){
     key=k;
     return decryptJson(key,row.data.check).then(null,function(){throw usrErr('La clave no coincide con la de los datos guardados.')});
   }).then(function(){
-    var u=normUser(row.data.user),users=getUsers();
-    if(!/^[a-z0-9._-]{3,30}$/.test(u))throw usrErr('Los datos de la nube no tienen un usuario válido.');
+    var u=user,users=getUsers();
     if(users[u])throw usrErr('Ya existe el usuario «'+u+'» en este navegador. Ingresá con él en «Ingresar» y activá la sincronización desde Ajustes y datos.');
     return decryptJson(key,row.data.pack).then(function(state){
       if(!state||!Array.isArray(state.items)||!state.config)throw usrErr('Los datos de la nube no tienen el formato esperado.');
@@ -295,7 +301,7 @@ function syLoginSubmit(){
       lsSet(DATA_PREFIX+u,JSON.stringify(row.data.pack));
       lsSet(syKey(u),JSON.stringify({email:email,uid:tk.uid,access:tk.access,refresh:tk.refresh,exp:tk.exp,version:row.version,dirty:false,last:Date.now()}));
       startSession(u,key,state);
-      toast('Datos traídos de la nube. Tu usuario es «'+u+'».','ok');
+      toast('Datos traídos de la nube','ok');
     });
   }).catch(function(e){btn.disabled=false;authMsg(e&&e.user?e.message:'No se pudo conectar. Probá de nuevo.')});
 }
@@ -312,13 +318,12 @@ function syCardInner(){
   var msg=sy.msg?'<div class="wide alert '+(sy.msg.k==='ok'?'ok':(sy.msg.k==='warn'?'':'info'))+'" role="status">'+esc(sy.msg.t)+'</div>':'';
   if(!r){
     h+='<p class="note" style="margin:0 0 12px">Usá la misma cuenta en tu computadora y en tu celular. Tus datos se suben <b>cifrados con tu clave</b> antes de salir de este dispositivo: el servicio guarda solo datos ilegibles y nunca ve tu clave. Si olvidás la clave, no hay forma de recuperarlos.</p>';
-    h+='<form class="form" id="f-sync"><label class="f">Email de sincronización<input id="sy-email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>';
-    h+='<label class="f">Tu clave de esta cuenta<input id="sy-pass" type="password" autocomplete="current-password"></label>'+msg;
+    h+='<form class="form" id="f-sync"><label class="f wide">Tu clave de esta cuenta («'+esc(session.user)+'»)<input id="sy-pass" type="password" autocomplete="current-password"></label>'+msg;
     h+='<div class="wide"><button class="btn" type="submit" id="sy-go">Activar sincronización</button></div></form>';
-    h+='<p class="note" style="margin:12px 0 0">Después, en el otro dispositivo tocá «Desde la nube» en la pantalla de acceso e ingresá el mismo email y clave.</p>';
+    h+='<p class="note" style="margin:12px 0 0">Después, en el otro dispositivo tocá «Desde la nube» en la pantalla de acceso e ingresá el mismo usuario y la misma clave.</p>';
     return h;
   }
-  h+='<div class="exp"><div class="exp-r"><div><b>Conectado</b> como '+esc(r.email)+'<br><small class="note">'+esc(syStatusLine())+'</small></div><div class="actions"><button class="btn ghost sm" type="button" data-sync="now">Sincronizar ahora</button></div></div>';
+  h+='<div class="exp"><div class="exp-r"><div><b>Conectado</b> como '+esc(session.user)+'<br><small class="note">'+esc(syStatusLine())+'</small></div><div class="actions"><button class="btn ghost sm" type="button" data-sync="now">Sincronizar ahora</button></div></div>';
   if(msg)h+='<div class="exp-r">'+msg+'</div>';
   if(sy.needAuth)h+='<div class="exp-r"><form class="form" id="f-sync-re" style="width:100%"><label class="f">Volvé a ingresar tu clave<input id="sy-pass" type="password" autocomplete="current-password"></label><div class="wide"><button class="btn sm" type="submit">Reconectar</button></div></form></div>';
   if(lsGet(DATA_PREFIX+session.user+'-presync'))h+='<div class="exp-r"><div><b>Copia previa a la última sincronización</b><small class="note"> Lo que había en este dispositivo antes de traer o combinar datos de la nube.</small></div><div class="actions"><button class="btn ghost sm" type="button" data-sync="dl-pre">'+ic('download')+'Descargar</button></div></div>';
@@ -355,11 +360,9 @@ document.addEventListener('submit',function(e){
   if(!(window.crypto&&crypto.subtle)){syMsg('Este navegador no tiene el cifrado necesario.','warn');return}
   var p=($('#sy-pass')||{}).value||'',btn=e.target.querySelector('button[type=submit]');
   if(id==='f-sync'){
-    var email=syNorm($('#sy-email').value);
-    if(!syEmailOk(email)){syMsg('Escribí un email válido.','warn');return}
     if(!p){syMsg('Escribí tu clave.','warn');return}
     if(btn)btn.disabled=true;
-    syEnable(email,p).catch(function(err){if(!sy.rec||!sy.rec.uid){sy.rec=null}syFail(err)}).then(function(){if(btn)btn.disabled=false;syUI()});
+    syEnable(p).catch(function(err){if(!sy.rec||!sy.rec.uid){sy.rec=null}syFail(err)}).then(function(){if(btn)btn.disabled=false;syUI()});
   }else{
     if(!p){syMsg('Escribí tu clave.','warn');return}
     if(btn)btn.disabled=true;

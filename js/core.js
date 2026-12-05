@@ -193,11 +193,10 @@ function renderAuth(msg,ok,user){
   h+='<div class="card auth"><h1>'+(create?'Crear tu cuenta':(cloud?'Traer mis datos de la nube':'Ingresar'))+'</h1><p class="note" style="margin:4px 0 16px">Planificá ingresos, egresos, cuotas y ahorros, y compará tu plan con lo que realmente pasó.</p>';
   h+='<div class="seg" role="group" aria-label="Acceso"><button type="button" data-auth="login" aria-pressed="'+(!create&&!cloud)+'">Ingresar</button><button type="button" data-auth="create" aria-pressed="'+create+'">Crear cuenta</button><button type="button" data-auth="sync" aria-pressed="'+cloud+'">Desde la nube</button></div>';
   h+='<form class="form" id="f-auth" style="margin-top:16px">';
-  if(cloud)h+='<label class="f wide">Email de sincronización<input id="au-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>';
-  else h+='<label class="f wide">Usuario<input id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(user||'')+'"></label>';
+  h+='<label class="f wide">Usuario<input id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(user||'')+'"></label>';
   h+='<label class="f wide">Clave<input id="au-pass" name="password" type="password" autocomplete="'+(create?'new-password':'current-password')+'"></label>';
   if(create)h+='<label class="f wide">Repetí la clave<input id="au-pass2" name="password2" type="password" autocomplete="new-password"></label><div class="note wide">Usuario de 3 a 30 letras, números, punto, guion o guion bajo. Clave de al menos 8 caracteres.</div>';
-  if(cloud)h+='<div class="note wide">Para usar en este dispositivo la cuenta que ya tenés en otro. Antes tenés que haber activado «Sincronizar entre dispositivos» en Ajustes y datos desde el otro dispositivo.</div>';
+  if(cloud)h+='<div class="note wide">Ingresá el mismo usuario y clave que usás en el otro dispositivo para traer tus datos acá. Antes tenés que haber activado «Sincronizar entre dispositivos» en Ajustes y datos desde el otro dispositivo.</div>';
   if(!has&&!create&&!cloud)h+='<div class="note wide">Todavía no hay cuentas en este navegador. Si es tu primera vez, tocá «Crear cuenta»; si tenés un archivo de copia, usá «Restaurar copia».</div>';
   h+='<div class="wide alert" id="au-msg" hidden></div>';
   h+='<div class="wide"><button class="btn block" type="submit" id="au-go">'+(create?'Crear cuenta':(cloud?'Traer mis datos':'Ingresar'))+'</button></div></form>';

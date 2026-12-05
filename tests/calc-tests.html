@@ -314,13 +314,21 @@ t('resumen: las copias con cardMap de la versión anterior se limpian sin romper
 });
 
 /* sincronización: partes que no necesitan red */
-t('sync: valida el email y normaliza',function(){
-  is(syEmailOk('a@b.com'),true);is(syEmailOk('a@b'),false);is(syEmailOk('a b@c.com'),false);is(syEmailOk(''),false);
-  is(syNorm('  Foo@Bar.COM '),'foo@bar.com');
+t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
+  is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);
+  is(syNorm('  Foo '),'foo');
 });
-t('sync: sin conexión configurada muestra el formulario de activación y no hay registro',function(){
-  var keep=sy.rec;sy.rec=null;var h=syCardInner();sy.rec=keep;
-  is(h.indexOf('id="f-sync"')>-1,true);is(h.indexOf('Desconectar'),-1);
+t('sync: el email interno es siempre el mismo para el mismo usuario y distinto entre usuarios',function(){
+  // la comprobación es asíncrona: se registra aparte para no frenar el resto
+  Promise.all([syEmailOf('Toti'),syEmailOf('toti'),syEmailOf('otro')]).then(function(r){
+    var okk=r[0]===r[1]&&r[0]!==r[2]&&/^bf[0-9a-f]{40}@bf-sync\.local$/.test(r[0]);
+    var li=document.createElement('li');li.className=okk?'ok':'bad';li.textContent=(okk?'✔ ':'✘ ')+'sync (asíncrono): email interno derivado del usuario';
+    document.getElementById('out').appendChild(li);
+  });
+});
+t('sync: sin conexión configurada muestra el formulario de activación (solo clave, sin email)',function(){
+  var keep=sy.rec,ks=session;sy.rec=null;session={user:'__t',key:null};var h=syCardInner();sy.rec=keep;session=ks;
+  is(h.indexOf('id="f-sync"')>-1,true);is(h.indexOf('Desconectar'),-1);is(h.indexOf('type="email"'),-1);
 });
 t('sync: la clave pública es la anon y no la de servicio',function(){
   var p=JSON.parse(atob(SYNC_KEY.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));is(p.role,'anon');
