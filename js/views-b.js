@@ -2,11 +2,17 @@
 'use strict';
 
 /* ---------- cuotas ---------- */
-var cu={showEnd:false};
+var cu={showEnd:false,tarjeta:''};
 function renderCuotas(){
-  var el=$('#v-cuotas'),all=financiaciones(NOW),list=all.filter(function(f){return cu.showEnd||f.est!=='terminada'}),R=finResumen(NOW),B=computeBase(),h='';
+  var TJ=tarjetasEnCuotas();
+  if(cu.tarjeta==='__none'?!TJ.none:(cu.tarjeta&&!TJ.cards.some(function(c){return normTxt(c.name)===normTxt(cu.tarjeta)})))cu.tarjeta=''; // la tarjeta elegida ya no existe
+  var el=$('#v-cuotas'),all=financiaciones(NOW,cu.tarjeta),list=all.filter(function(f){return cu.showEnd||f.est!=='terminada'}),R=finResumen(NOW,cu.tarjeta),B=computeBase(),h='';
   var ended=all.length-all.filter(function(f){return f.est!=='terminada'}).length;
   h+=pageHead('Cuotas y financiaciones','Cada compra en cuotas alimenta sola los meses futuros del plan. La cuota del mes se cuenta como pagada.','<button class="btn ghost" type="button" data-act="new-card">'+ic('upload')+'Resumen de tarjeta</button><button class="btn" type="button" data-act="new-cuota">'+ic('plus')+'Nueva financiación</button>');
+  if(TJ.cards.length){
+    var opt=function(v,t){return '<option value="'+esc(v)+'"'+((cu.tarjeta===v||(v!==''&&v!=='__none'&&normTxt(cu.tarjeta)===normTxt(v)))?' selected':'')+'>'+esc(t)+'</option>'};
+    h+='<div class="card filters"><div class="fl-row"><label class="f sm">Tarjeta<select id="cu-card">'+opt('','Todas las tarjetas')+TJ.cards.map(function(c){return opt(c.name,c.name+' ('+c.n+')')}).join('')+(TJ.none?opt('__none','Sin tarjeta indicada ('+TJ.none+')'):'')+'</select></label>'+(cu.tarjeta?'<button class="btn ghost sm" type="button" data-act="cu-card-all">Ver todas</button>':'')+'</div></div>';
+  }
   h+='<div class="tiles">';
   h+=kpi('card','Cuotas activas',String(R.activas),R.n-R.activas>0?(R.n-R.activas)+' por empezar':'En curso este mes','','acc');
   h+=kpi('clock','Comprometido este mes',moneyX(R.mes),'Suma de las cuotas de '+labL(NOW),'','neg');
@@ -14,7 +20,7 @@ function renderCuotas(){
   h+=kpi('calendar','Terminás de pagar',R.ultimo>=0?esc(labC(R.ultimo)):'—',R.ultimo>=0?'Última cuota en '+esc(labL(R.ultimo)):'No tenés cuotas pendientes','','pos');
   h+='</div>';
   var win=B.rows.filter(function(x){return x.idx>=NOW&&x.idx<NOW+18});
-  if(R.n&&win.length)h+='<div class="card"><div class="card-h"><h3>Comprometido por mes</h3><span class="note">Cuotas que ya tenés cargadas, próximos 18 meses</span></div>'+bars(win,[{label:'En cuotas',color:'var(--bar-out)',get:function(r){return r.cuo}}],'Cuotas comprometidas por mes',{mark:NOW,h:190})+'</div>';
+  if(R.n&&win.length)h+='<div class="card"><div class="card-h"><h3>Comprometido por mes</h3><span class="note">Cuotas que ya tenés cargadas, próximos 18 meses'+(cu.tarjeta?' · '+esc(cu.tarjeta==='__none'?'sin tarjeta indicada':cu.tarjeta):'')+'</span></div>'+bars(win,[{label:'En cuotas',color:'var(--bar-out)',get:function(r){return cu.tarjeta?sumBy(r.egr.filter(function(x){return !x.ah&&x.it.cuotas>0&&cardMatch(x.it,cu.tarjeta)}),function(x){return x.monto}):r.cuo}}],'Cuotas comprometidas por mes',{mark:NOW,h:190})+'</div>';
   h+='<div class="toolbar"><h3 class="ptitle sm">Detalle</h3><label class="check"><input type="checkbox" id="cu-end"'+(cu.showEnd?' checked':'')+'> Mostrar terminadas'+(ended?' ('+ended+')':'')+'</label></div>';
   if(!list.length)h+='<div class="card">'+emptyBox('card','Todavía no hay cuotas','Cargá una compra en cuotas con su valor, cuántas son y en cuál vas. Ejemplo: un electrodoméstico en 3 cuotas, hoy en la 2.','<button class="btn" type="button" data-act="new-cuota">Nueva financiación</button>')+'</div>';
   else{

@@ -114,6 +114,7 @@ document.addEventListener('click',function(e){
     else if(act==='menu')document.body.classList.toggle('nav-open');
     else if(act==='new-mov')newForm('egreso','');
     else if(act==='new-card')openResumenes();
+    else if(act==='cu-card-all'){cu.tarjeta='';renderCuotas()}
     else if(act==='new-cuota'){var tj=S.cats.egreso.filter(function(c){return !c.ahorro&&/tarjeta/i.test(c.name)})[0];newForm('egreso',tj?tj.name:'','cuotas')}
     else if(act==='new-fijo'){var fj=S.cats.egreso.filter(function(c){return c.fija&&!c.ahorro})[0];newForm('egreso',fj?fj.name:'','mensual')}
     else if(act==='suggest-all'){sugerir('ingreso');sugerir('egreso');persist();renderAll();toast('Categorías sugeridas agregadas','ok')}
@@ -203,6 +204,7 @@ document.addEventListener('change',function(e){
   if(id==='mv-cat'){mv.cat=el.value;renderMvList();return}
   if(id==='mv-pago'){mv.pago=el.value;renderMvList();return}
   if(id==='cu-end'){cu.showEnd=el.checked;renderCuotas();return}
+  if(id==='cu-card'){cu.tarjeta=el.value;renderCuotas();return}
   if(id==='rp-from'||id==='rp-to'){rep.from=+$('#rp-from').value;rep.to=+$('#rp-to').value;renderInformes();return}
   if(id==='rp-a'||id==='rp-b'){rep.a=+$('#rp-a').value;rep.b=+$('#rp-b').value;renderInformes();return}
   /* presupuesto */

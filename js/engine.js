@@ -86,13 +86,32 @@ function finOf(it,ref){
   var est=n<1?'futura':(n>N?'terminada':'activa');
   return {it:it,s:s,N:N,fin:fin,actual:est==='activa'?n:null,pag:pag,pend:pend,total:N*it.monto,pagado:pag*it.monto,saldo:pend*it.monto,cuotaMes:est==='activa'?it.monto:0,est:est};
 }
-function financiaciones(ref){
+/* Filtro por tarjeta: undefined/'' = todas, '__none' = las que no tienen tarjeta, o el nombre de una tarjeta. */
+function cardMatch(i,tarjeta){
+  if(!tarjeta)return true;
+  if(tarjeta==='__none')return !String(i.tarjeta||'').trim();
+  return normTxt(i.tarjeta)===normTxt(tarjeta);
+}
+/* Tarjetas que aparecen en las financiaciones, con cuántas tiene cada una. */
+function tarjetasEnCuotas(){
+  var o={},none=0,out=[];
+  S.items.forEach(function(i){
+    if(i.tipo!=='egreso'||!(i.cuotas>0)||isAh(i.cat))return;
+    var n=String(i.tarjeta||'').trim();
+    if(!n){none++;return}
+    var k=normTxt(n);if(!o[k])o[k]={name:n,n:0};o[k].n++;
+  });
+  Object.keys(o).forEach(function(k){out.push(o[k])});
+  out.sort(function(a,b){return a.name.localeCompare(b.name)});
+  return {cards:out,none:none};
+}
+function financiaciones(ref,tarjeta){
   if(ref==null)ref=NOW;
-  return S.items.filter(function(i){return i.tipo==='egreso'&&i.cuotas>0&&!isAh(i.cat)}).map(function(i){return finOf(i,ref)})
+  return S.items.filter(function(i){return i.tipo==='egreso'&&i.cuotas>0&&!isAh(i.cat)&&cardMatch(i,tarjeta)}).map(function(i){return finOf(i,ref)})
     .sort(function(a,b){var o={activa:0,futura:1,terminada:2};return o[a.est]-o[b.est]||a.fin-b.fin});
 }
-function finResumen(ref){
-  var list=financiaciones(ref).filter(function(f){return f.est!=='terminada'});
+function finResumen(ref,tarjeta){
+  var list=financiaciones(ref,tarjeta).filter(function(f){return f.est!=='terminada'});
   var act=list.filter(function(f){return f.est==='activa'});
   return {n:list.length,activas:act.length,mes:sumBy(act,function(f){return f.cuotaMes}),saldo:sumBy(list,function(f){return f.saldo}),
     ultimo:list.reduce(function(m,f){return Math.max(m,f.fin)},-1),list:list};

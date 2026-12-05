@@ -258,6 +258,17 @@ t('resumen: algo parecido cargado a mano se avisa y no se tilda solo',function()
   var rows=ccRows({R:R,tarjeta:'Demo',mes:'vto',modo:'detalle',sel:{},over:{}});
   is(rows[0].dup,'parecido');is(rows[0].on,false);is(rows[1].dup,'');is(rows[1].on,true);
 });
+t('cuotas: filtro por tarjeta (totales, sin tarjeta y nombres con otra mayúscula)',function(){
+  fresh('2026-12');
+  item({tipo:'egreso',cat:'Tarjeta',desc:'a',inicio:'2026-11',monto:100,cuotas:3,tarjeta:'Macro'});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'b',inicio:'2026-12',monto:50,cuotas:2,tarjeta:'macro '});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'c',inicio:'2026-12',monto:30,cuotas:4,tarjeta:'Bancor'});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'d',inicio:'2026-12',monto:20,cuotas:6});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'pago único',inicio:'2026-12',monto:999,cuotas:1,tarjeta:'Macro'});
+  var T=tarjetasEnCuotas();is(T.cards.length,2);is(T.none,1);is(T.cards.filter(function(c){return c.name==='Macro'})[0].n,3);
+  is(financiaciones(DIC).length,5);is(financiaciones(DIC,'Macro').length,3);is(financiaciones(DIC,'bancor').length,1);is(financiaciones(DIC,'__none').length,1);
+  eq(finResumen(DIC,'Macro').mes,100+50+999);eq(finResumen(DIC,'Bancor').saldo,30*3);eq(finResumen(DIC).mes,100+50+30+20+999);
+});
 function dPlan(sel){return {R:parseA(),tarjeta:'Demo',mes:'vto',modo:'detalle',sel:sel||{},rm:{}}}
 function planOps(d){var rows=ccRows(d);return ccPlanned(d,rows).map(function(p){return {id:p.id,P:p.P,whole:p.whole}})}
 t('resumen: lo planificado de esa tarjeta en el mes del resumen se detecta (y lo confirmado, otra tarjeta u otra categoría no)',function(){
