@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Pruebas de cálculo · Balance financiero</title>
+<style>body{font:14px system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}li{margin:3px 0}.ok{color:#0a7a43}.bad{color:#c1281d;font-weight:700}h1{font-size:20px}</style></head>
+<body><h1>Pruebas de cálculo</h1><p>Abrir este archivo en un navegador: usa el mismo motor que la app (sin tocar tus datos).</p><ul id="out"></ul>
+<script src="../js/core.js"></script><script src="../js/engine.js"></script><script src="../js/charts.js"></script><script src="../js/views-a.js"></script><script src="../js/views-d.js"></script>
+<script>
+var results=[];
+function t(name,fn){try{var r=fn();results.push([name,r===undefined||r===true,r===false?'devolvió false':''])}catch(e){results.push([name,false,e.message])}}
+function eq(a,b,msg){if(Math.abs(a-b)>0.005)throw new Error((msg||'')+' esperado '+b+' y fue '+a)}
+function is(a,b,msg){if(a!==b)throw new Error((msg||'')+' esperado '+JSON.stringify(b)+' y fue '+JSON.stringify(a))}
+function fresh(inicio){S=emptyState();S.config.inicio=inicio||'2026-12';S.config.ahorro=0;S.config.uso=0;S.cats={ingreso:[{name:'Sueldo',fija:true},{name:'Extras',fija:false}],egreso:[{name:'Alquiler',fija:true,ahorro:false},{name:'Tarjeta',fija:false,ahorro:false},{name:'Ahorro',fija:true,ahorro:true}]};invalidate()}
+function item(o){var i=Object.assign({id:uid(),desc:'',cuotas:1},o);S.items.push(i);invalidate();return i}
+var DIC=ym('2026-12');
+
+t('finOf: electrodoméstico $83.029,17 cuota 2/3 (ejemplo del pedido)',function(){
+  var f=finOf({inicio:'2026-11',monto:83029.17,cuotas:3},DIC);
+  is(f.est,'activa');is(f.actual,2);is(f.pag,2);is(f.pend,1);eq(f.saldo,83029.17);eq(f.total,249087.51);eq(f.pagado,166058.34);is(idxToYm(f.fin),'2027-01');eq(f.cuotaMes,83029.17);
+});
+t('finOf: futura y terminada',function(){
+  var a=finOf({inicio:'2027-02',monto:100,cuotas:4},DIC),b=finOf({inicio:'2026-01',monto:100,cuotas:4},DIC);
+  is(a.est,'futura');is(a.pag,0);is(a.pend,4);eq(a.saldo,400);eq(a.cuotaMes,0);
+  is(b.est,'terminada');is(b.pend,0);eq(b.saldo,0);is(b.actual,null);
+});
+t('amountAt: numera cuotas y corta al terminar',function(){
+  var i={inicio:'2026-11',monto:10,cuotas:3};
+  is(amountAt(i,DIC-2),null);is(amountAt(i,DIC-1).n,1);is(amountAt(i,DIC).n,2);is(amountAt(i,DIC+1).n,3);is(amountAt(i,DIC+2),null);
+});
+t('amountAt: movimiento mensual (cuotas 0) no termina',function(){var i={inicio:'2026-01',monto:5,cuotas:0};is(amountAt(i,DIC+50).n,DIC+50-ym('2026-01')+1)});
+
+t('balance: ingresos, gastos, ahorro, libre, sobrante y acumulado',function(){
+  fresh('2026-12');S.config.ahorro=1000;S.config.uso=100;
+  item({tipo:'ingreso',cat:'Sueldo',inicio:'2026-12',monto:2000,cuotas:0});
+  item({tipo:'ingreso',cat:'Extras',inicio:'2026-12',monto:500,cuotas:1});
+  item({tipo:'egreso',cat:'Alquiler',inicio:'2026-12',monto:700,cuotas:0});
+  item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-12',monto:300,cuotas:2});
+  item({tipo:'egreso',cat:'Ahorro',inicio:'2026-12',monto:200,cuotas:0});
+  var r0=rowAt(DIC),r1=rowAt(DIC+1),r2=rowAt(DIC+2);
+  eq(r0.ingTot,2500);eq(r0.gas,1000);eq(r0.ah,200);eq(r0.res,1300);eq(r0.sob,1200);
+  eq(r1.ingTot,2000);eq(r1.gas,1000);eq(r2.gas,700);
+  // acumulado: 1000 + (200+1200) + (200+1200-500... ) paso a paso
+  eq(r0.acc,1000+200+1200);eq(r1.acc,r0.acc+200+(2000-1000-200-100));eq(r2.acc,r1.acc+200+(2000-700-200-100));
+  eq(r0.fundP,1200);eq(r2.fundP,1600);
+});
+t('real vs plan: lo no confirmado cuenta al valor planificado',function(){
+  fresh('2026-12');
+  var s=item({tipo:'ingreso',cat:'Sueldo',inicio:'2026-12',monto:1000,cuotas:0});
+  var a=item({tipo:'egreso',cat:'Alquiler',inicio:'2026-12',monto:400,cuotas:0});
+  var h=item({tipo:'egreso',cat:'Ahorro',inicio:'2026-12',monto:100,cuotas:0});
+  S.conf[s.id+'|2026-12']={m:1100};S.conf[h.id+'|2026-12']={m:50};invalidate();
+  var r=rowAt(DIC);
+  eq(r.ingR,1100);eq(r.gasR,400,'gasto sin confirmar = plan');eq(r.ahR,50);eq(r.resR,1100-400-50);
+  eq(r.ahC,50,'ahorro obtenido solo confirmado');eq(r.nL,3);eq(r.nC,2);
+  eq(rowAt(DIC+1).ingR,1000,'mes sin confirmar = plan');
+});
+t('deuda en cuotas: convención de la planilla (después del mes actual)',function(){
+  fresh('2026-01');
+  item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-11',monto:100,cuotas:3});   // quedan 1 después de dic si NOW=dic
+  var B=computeBase(),want=0,it=S.items[0],e=ym(it.inicio)+it.cuotas-1;
+  if(e>NOW)want=(e-Math.max(ym(it.inicio),NOW+1)+1)*100;
+  eq(B.debt,want);
+});
+t('ahorro no cuenta como deuda ni como gasto',function(){
+  fresh('2026-12');item({tipo:'egreso',cat:'Ahorro',inicio:'2026-12',monto:100,cuotas:12});
+  var r=rowAt(DIC);eq(r.gas,0);eq(r.ah,100);eq(computeBase().debt,0);is(financiaciones(DIC).length,0);
+});
+t('cuotas comprometidas por mes (cuo) suma solo cuotas de gasto',function(){
+  fresh('2026-12');item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-12',monto:50,cuotas:3});item({tipo:'egreso',cat:'Alquiler',inicio:'2026-12',monto:700,cuotas:0});
+  eq(rowAt(DIC).cuo,50);eq(rowAt(DIC+3).cuo,0);eq(rowAt(DIC).fij,700);
+});
+t('finResumen: totales de cuotas',function(){
+  fresh('2026-12');item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-11',monto:100,cuotas:3});item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-12',monto:50,cuotas:2});
+  var r=finResumen(DIC);is(r.n,2);is(r.activas,2);eq(r.mes,150);eq(r.saldo,100+50);is(idxToYm(r.ultimo),'2027-01');
+});
+
+t('presupuesto: límites, porcentaje y estados',function(){
+  fresh('2026-12');S.presup={global:1000,cats:{Alquiler:600,Tarjeta:300}};
+  var al=item({tipo:'egreso',cat:'Alquiler',inicio:'2026-12',monto:700,cuotas:0});
+  item({tipo:'egreso',cat:'Tarjeta',inicio:'2026-12',monto:250,cuotas:0});
+  var b=budgetFor(rowAt(DIC)),m={};b.rows.forEach(function(x){m[x.cat]=x});
+  is(m.Alquiler.state,'over');eq(m.Alquiler.pct,700/600);eq(m.Alquiler.left,-100);
+  is(m.Tarjeta.state,'warn');eq(m.Tarjeta.pct,250/300);
+  is(b.global.state,'warn');eq(b.global.pct,0.95);eq(b.global.left,50);
+  S.conf[al.id+'|2026-12']={m:500};invalidate();
+  is(budgetFor(rowAt(DIC)).rows.filter(function(x){return x.cat==='Alquiler'})[0].state,'warn','500 de 600 = 83%: cerca del límite');
+  S.conf[al.id+'|2026-12']={m:400};invalidate();
+  is(budgetFor(rowAt(DIC)).rows.filter(function(x){return x.cat==='Alquiler'})[0].state,'ok','real confirmado baja la ejecución');
+  S.presup={global:0,cats:{}};is(budgetFor(rowAt(DIC)).global.state,'sin');
+});
+t('presupuesto: el ahorro no es gasto',function(){
+  fresh('2026-12');S.presup={global:500,cats:{}};item({tipo:'egreso',cat:'Ahorro',inicio:'2026-12',monto:900,cuotas:0});
+  var b=budgetFor(rowAt(DIC));eq(b.global.real,0);is(b.rows.length,0);
+});
+
+t('metas: avance, ritmo, fecha estimada y estado',function(){
+  fresh('2026-12');
+  var m={id:'m1',nombre:'Viaje',monto:600,fecha:idxToYm(NOW+10),acum:100,mensual:50,cat:'',aportes:[]};
+  var g=goalInfo(m);eq(g.have,100);eq(g.rem,500);eq(g.pct,100/600);is(g.est,NOW+10);is(g.state,'encamino');eq(g.need,50);
+  m.mensual=25;g=goalInfo(m);is(g.state,'atrasada');is(g.est,NOW+20);
+  m.mensual=0;g=goalInfo(m);is(g.state,'sin-ritmo');
+  m.aportes=[{id:'a',fecha:idxToYm(NOW),monto:500}];g=goalInfo(m);is(g.state,'lograda');eq(g.rem,0);
+});
+t('metas: aportes confirmados de la categoría vinculada suman',function(){
+  fresh('2026-12');
+  var a=item({tipo:'egreso',cat:'Ahorro',inicio:'2026-12',monto:100,cuotas:0});
+  var m={id:'m2',nombre:'Fondo',monto:1000,fecha:'2027-12',acum:50,mensual:0,cat:'Ahorro',aportes:[{id:'x',fecha:'2026-12',monto:10}]};
+  eq(goalInfo(m).have,60,'sin confirmar no suma');
+  S.conf[a.id+'|2026-12']={m:90};invalidate();eq(goalInfo(m).have,150);
+  var sr=goalSeries(m);is(sr[0].proy,null);is(sr[sr.length-1].meta,1000);
+});
+
+t('serie recurrente: editar desde un mes parte la serie y conserva confirmaciones',function(){
+  fresh('2026-09');
+  var o=item({tipo:'ingreso',cat:'Sueldo',inicio:'2026-09',monto:800,cuotas:0});
+  var later=item({tipo:'ingreso',cat:'Sueldo',inicio:'2027-02',monto:700,cuotas:0});
+  S.conf[o.id+'|2026-10']={m:800};S.conf[o.id+'|2026-12']={m:850};invalidate();
+  var rec=Object.assign({},o,{inicio:'2026-11',monto:900,id:o.id});
+  var n=applyRecurringEdit(o,rec,true);
+  var old=S.items.filter(function(i){return i.id===o.id})[0];
+  is(old.cuotas,2,'tramo viejo dura 2 meses (sep y oct)');is(n,1);
+  eq(S.items.filter(function(i){return i.id===later.id})[0].monto,900,'cambio posterior actualizado');
+  is(rec.id!==o.id,true);
+  eq(amountAt(old,ym('2026-10')).monto,800);is(amountAt(old,ym('2026-11')),null);
+  eq(amountAt(rec,ym('2026-11')).monto,900);
+  is(!!S.conf[o.id+'|2026-10'],true,'confirmación vieja se queda');
+  is(!!S.conf[rec.id+'|2026-12'],true,'confirmación nueva pasa al tramo nuevo');is(!!S.conf[o.id+'|2026-12'],false);
+});
+t('serie recurrente: sin «aplicar a siguientes» no toca otras series',function(){
+  fresh('2026-09');var o=item({tipo:'ingreso',cat:'Sueldo',inicio:'2026-09',monto:800,cuotas:0}),l=item({tipo:'ingreso',cat:'Sueldo',inicio:'2027-02',monto:700,cuotas:0});
+  var n=applyRecurringEdit(o,Object.assign({},o,{inicio:'2026-11',monto:900}),false);is(n,0);eq(l.monto,700);
+});
+
+t('importar: firma estable y combinación sin duplicados',function(){
+  fresh('2026-12');
+  var a=item({tipo:'egreso',cat:'Tarjeta',desc:'Notebook',inicio:'2026-06',monto:90000,cuotas:12});
+  var inc=normalizeIncoming({v:3,config:S.config,items:[
+    {id:'otro-id',tipo:'egreso',cat:'tarjeta',desc:'  notebook ',inicio:'2026-06',monto:90000,cuotas:12},   // mismo movimiento
+    {id:a.id,tipo:'egreso',cat:'Tarjeta',desc:'X',inicio:'2026-07',monto:1,cuotas:1},                       // mismo id
+    {id:'nuevo1',tipo:'egreso',cat:'Tarjeta',desc:'Celular',inicio:'2026-12',monto:5000,cuotas:6}],
+    cats:{ingreso:[],egreso:[{name:'Gimnasio',fija:true}]},conf:{'nuevo1|2026-12':{m:5000}},metas:[{id:'g1',nombre:'Auto',monto:1,fecha:'2027-01'}]});
+  var before=S.items.length,r=mergeInto(inc);
+  is(r.added,1);is(r.skipped,2);is(S.items.length,before+1);
+  is(S.cats.egreso.some(function(c){return c.name==='Gimnasio'}),true);is(!!S.conf['nuevo1|2026-12'],true);is(S.metas.length,1);
+  var r2=mergeInto(normalizeIncoming(JSON.parse(JSON.stringify(S))));is(r2.added,0,'idempotente');
+});
+t('formulario: detecta movimiento repetido',function(){
+  fresh('2026-12');var a=item({tipo:'egreso',cat:'Tarjeta',desc:'Notebook',inicio:'2026-06',monto:90000,cuotas:12});
+  is(dupOf({id:'z',tipo:'egreso',cat:'Tarjeta',desc:'notebook',inicio:'2026-06',monto:90000,cuotas:12}),true);
+  is(dupOf({id:'z',tipo:'egreso',cat:'Tarjeta',desc:'notebook',inicio:'2026-06',monto:90001,cuotas:12}),false);
+  is(dupOf(a),false,'no se compara consigo mismo');
+});
+
+t('migración v3 → v4: conserva todo y agrega campos nuevos',function(){
+  var v3={v:3,config:{inicio:'2026-06',ahorro:5,uso:1,meses:12,sobrante:true},items:[{id:'a',tipo:'egreso',cat:'Seguro',desc:'Seguro',inicio:'2026-08',monto:'1234.5',cuotas:'12'}],
+    cats:{ingreso:['Sueldo'],egreso:[{name:'Seguro',fija:false}]},view:{desde:'2026-06',hasta:'2026-12'},conf:{'a|2026-09':{m:1300}},metas:[{id:'m',nombre:'Viaje',monto:100,fecha:'2027-01'}]};
+  var snap=JSON.stringify(v3);S=JSON.parse(snap);ensureState();
+  is(S.v,4);is(S.items.length,1);eq(S.items[0].monto,1234.5);is(S.items[0].cuotas,12);is(S.conf['a|2026-09'].m,1300);
+  is(S.cats.ingreso[0].name,'Sueldo');is(S.cats.egreso[0].ahorro,false);is(S.metas[0].nombre,'Viaje');is(S.metas[0].aportes.length,0);eq(S.metas[0].acum,0);
+  is(S.presup.global,0);is(S.view.desde,'2026-06');is(S.config.ahorro,5);
+  var once=JSON.stringify(S);ensureState();is(JSON.stringify(S),once,'idempotente');
+});
+t('migración: descarta registros rotos sin tocar los válidos',function(){
+  S=JSON.parse(JSON.stringify(emptyState()));S.items=[{id:'ok',tipo:'ingreso',cat:'X',inicio:'2026-01',monto:1,cuotas:1},{tipo:'ingreso'},null];ensureState();is(S.items.length,1);
+});
+
+t('parseAmount: formatos argentinos y simples',function(){
+  eq(parseAmount('83.029,17'),83029.17);eq(parseAmount('$ 1.250.000'),1250000);eq(parseAmount('45500,75'),45500.75);eq(parseAmount('1234.5'),1234.5);eq(parseAmount(' 12 '),12);
+  is(isNaN(parseAmount('abc')),true);is(isNaN(parseAmount('')),true);
+});
+t('parseMonthToken: fechas de la planilla',function(){
+  S=emptyState();S.config.inicio='2026-06';
+  is(parseMonthToken('1/11/2026'),'2026-11');is(parseMonthToken('2026-03-15'),'2026-03');is(parseMonthToken('enero 2027'),'2027-01');is(parseMonthToken('15/1'),'2027-01');is(parseMonthToken('15/3'),'2026-03');is(parseMonthToken('1/11'),'2026-11');is(parseMonthToken('basura'),null);
+});
+t('formato de dinero con centavos',function(){
+  is(moneyX(83029.17).replace(/\s/g,' ').indexOf('83.029,17')>-1,true);is(moneyX(1000).indexOf(',')===-1,true);
+});
+
+var ul=document.getElementById('out'),ok=0;
+results.forEach(function(r){var li=document.createElement('li');li.className=r[1]?'ok':'bad';li.textContent=(r[1]?'✔ ':'✘ ')+r[0]+(r[1]?'':' — '+r[2]);ul.appendChild(li);if(r[1])ok++});
+document.title=(ok===results.length?'TESTS OK ':'TESTS FALLAN ')+ok+'/'+results.length;
+document.body.insertAdjacentHTML('afterbegin','<h2 class="'+(ok===results.length?'ok':'bad')+'">'+document.title+'</h2>');
+</script></body></html>
