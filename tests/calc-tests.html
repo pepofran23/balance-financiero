@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><title>Pruebas de cálculo · Balance financiero</title>
 <style>body{font:14px system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}li{margin:3px 0}.ok{color:#0a7a43}.bad{color:#c1281d;font-weight:700}h1{font-size:20px}</style></head>
 <body><h1>Pruebas de cálculo</h1><p>Abrir este archivo en un navegador: usa el mismo motor que la app (sin tocar tus datos).</p><ul id="out"></ul>
-<script src="../js/core.js"></script><script src="../js/engine.js"></script><script src="../js/charts.js"></script><script src="../js/views-a.js"></script><script src="../js/views-d.js"></script><script src="../js/resumenes.js"></script><script src="../js/resumenes-ui.js"></script>
+<script src="../js/core.js"></script><script src="../js/engine.js"></script><script src="../js/charts.js"></script><script src="../js/views-a.js"></script><script src="../js/views-d.js"></script><script src="../js/resumenes.js"></script><script src="../js/resumenes-ui.js"></script><script src="../js/sync.js"></script>
 <script>
 var results=[];
 function t(name,fn){try{var r=fn();results.push([name,r===undefined||r===true,r===false?'devolvió false':''])}catch(e){results.push([name,false,e.message])}}
@@ -311,6 +311,36 @@ t('resumen: una serie parecida que sí se carga se reemplaza entera (no queda a 
 });
 t('resumen: las copias con cardMap de la versión anterior se limpian sin romper nada',function(){
   S=JSON.parse(JSON.stringify(emptyState()));S.cardMap={x:'y'};ensureState();is(S.cardMap,undefined);is(S.v,4);
+});
+
+/* sincronización: partes que no necesitan red */
+t('sync: valida el email y normaliza',function(){
+  is(syEmailOk('a@b.com'),true);is(syEmailOk('a@b'),false);is(syEmailOk('a b@c.com'),false);is(syEmailOk(''),false);
+  is(syNorm('  Foo@Bar.COM '),'foo@bar.com');
+});
+t('sync: sin conexión configurada muestra el formulario de activación y no hay registro',function(){
+  var keep=sy.rec;sy.rec=null;var h=syCardInner();sy.rec=keep;
+  is(h.indexOf('id="f-sync"')>-1,true);is(h.indexOf('Desconectar'),-1);
+});
+t('sync: la clave pública es la anon y no la de servicio',function(){
+  var p=JSON.parse(atob(SYNC_KEY.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));is(p.role,'anon');
+});
+t('sync: tocar un dato sin conexión activa no hace nada',function(){
+  var keep=sy.rec;sy.rec=null;var s=sy.seq;syTouch();sy.rec=keep;is(sy.seq,s);
+});
+t('sync: al tocar un dato con conexión activa queda marcado para enviar',function(){
+  var keepR=sy.rec,keepT=sy.timer,keepS=session;
+  session={user:'__t',key:null};sy.rec={email:'x@y.com',version:3,dirty:false};
+  var s=sy.seq;syTouch();var d=sy.rec.dirty,q=sy.seq;clearTimeout(sy.timer);
+  lsDel(syKey('__t'));session=keepS;sy.rec=keepR;sy.timer=keepT;
+  is(d,true);is(q,s+1);
+});
+t('sync: los cambios que vienen de la nube no se vuelven a marcar para enviar',function(){
+  var keepR=sy.rec,keepS=session;
+  session={user:'__t',key:null};sy.rec={email:'x@y.com',version:3,dirty:false};sy.suppress=true;
+  syTouch();var d=sy.rec.dirty;sy.suppress=false;
+  lsDel(syKey('__t'));session=keepS;sy.rec=keepR;
+  is(d,false);
 });
 
 var ul=document.getElementById('out'),ok=0;

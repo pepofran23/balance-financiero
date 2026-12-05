@@ -101,6 +101,8 @@ function renderDatos(){
   h+='<label class="f">Lo que sobra cada mes<select id="c-sobrante"><option value="1"'+(c.sobrante!==false?' selected':'')+'>Se suma a mi ahorro</option><option value="0"'+(c.sobrante===false?' selected':'')+'>No se suma (solo cuenta si falta)</option></select></label>';
   h+='</div><p class="note" style="margin:10px 0 0">Libre del mes = ingresos − gastos − ahorro planificado. Sobrante = libre − caja de uso. El ahorro total acumulado parte del ahorro inicial y suma los aportes de ahorro de cada mes más el sobrante, según elijas arriba.</p></div>';
 
+  h+=syCard();
+
   h+='<div class="card"><div class="card-h"><h3>Copias de seguridad</h3><span class="note">'+S.items.length+' movimientos · '+Object.keys(S.conf).length+' confirmaciones · '+S.metas.length+' metas</span></div>';
   h+='<div class="exp">';
   h+='<div class="exp-r"><div><b>Copia cifrada</b><small class="note"> Para restaurar en este u otro navegador con tu usuario y clave.</small></div><div class="actions"><button class="btn ghost sm" type="button" data-act="backup">'+ic('download')+'Descargar</button></div></div>';
@@ -118,7 +120,7 @@ function renderDatos(){
   h+='<div id="i-prev" class="mt"></div></div>';
 
   h+='<div class="card"><div class="card-h"><h3>Tu cuenta</h3></div>';
-  h+='<p class="note" style="margin:0 0 10px">Sesión de <b>'+esc(session.user)+'</b>. Tus datos están cifrados en este navegador y no se envían a ningún servidor: descargá una copia de vez en cuando, porque sin la clave no se pueden recuperar.</p>';
+  h+='<p class="note" style="margin:0 0 10px">Sesión de <b>'+esc(session.user)+'</b>. Tus datos están cifrados en este navegador y solo salen de acá, siempre cifrados, si activás la sincronización: descargá una copia de vez en cuando, porque sin la clave no se pueden recuperar.</p>';
   h+='<div class="actions start"><button class="btn ghost danger" type="button" data-act="clear-conf">Borrar todas las confirmaciones</button><button class="btn ghost danger" type="button" data-act="del-acct">Borrar mi cuenta de este navegador</button></div></div>';
   h+='<p class="note" style="text-align:center;margin:18px 0 0">Balance financiero · versión 4</p>';
   el.innerHTML=h;

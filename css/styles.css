@@ -244,6 +244,7 @@ details.plan summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(-
 .modal-b{padding:14px 22px 22px}
 /* resúmenes de tarjeta */
 #modal2 .modal-back{z-index:70}#modal2 .modal{z-index:71}
+#modal3 .modal-back{z-index:80}#modal3 .modal{z-index:81}
 .modal.wide2{width:min(1040px,calc(100vw - 24px))}
 .drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 16px;border:2px dashed var(--line);border-radius:14px;background:var(--soft);color:var(--ink);cursor:pointer;margin-top:12px;transition:border-color .15s,background .15s}
 .drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}

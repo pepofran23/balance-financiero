@@ -160,6 +160,7 @@ var session=null,saveTimer=null,chain=Promise.resolve();
 function persist(){
   invalidate();
   if(!session)return;
+  if(typeof syTouch==='function')syTouch();
   setStatus('Guardando…');
   clearTimeout(saveTimer);
   saveTimer=setTimeout(saveNow,400);
@@ -187,18 +188,20 @@ function normUser(u){return String(u||'').trim().toLowerCase()}
 function authMsg(t,ok){var m=$('#au-msg');if(!m)return;m.hidden=!t;m.textContent=t||'';m.className='wide alert'+(ok?' ok':'')}
 function renderAuth(msg,ok,user){
   var el=$('#auth'),users=getUsers(),has=Object.keys(users).length>0;
-  var create=authMode==='create',h='';
+  var create=authMode==='create',cloud=authMode==='sync',h='';
   h+='<div class="authwrap"><div class="auth-brand"><span class="logo">'+ic('scale')+'</span><div><b>Balance financiero</b><small>Planificá, confirmá y controlá tu plata</small></div></div>';
-  h+='<div class="card auth"><h1>'+(create?'Crear tu cuenta':'Ingresar')+'</h1><p class="note" style="margin:4px 0 16px">Planificá ingresos, egresos, cuotas y ahorros, y compará tu plan con lo que realmente pasó.</p>';
-  h+='<div class="seg" role="group" aria-label="Acceso"><button type="button" data-auth="login" aria-pressed="'+(!create)+'">Ingresar</button><button type="button" data-auth="create" aria-pressed="'+create+'">Crear cuenta</button></div>';
+  h+='<div class="card auth"><h1>'+(create?'Crear tu cuenta':(cloud?'Traer mis datos de la nube':'Ingresar'))+'</h1><p class="note" style="margin:4px 0 16px">Planificá ingresos, egresos, cuotas y ahorros, y compará tu plan con lo que realmente pasó.</p>';
+  h+='<div class="seg" role="group" aria-label="Acceso"><button type="button" data-auth="login" aria-pressed="'+(!create&&!cloud)+'">Ingresar</button><button type="button" data-auth="create" aria-pressed="'+create+'">Crear cuenta</button><button type="button" data-auth="sync" aria-pressed="'+cloud+'">Desde la nube</button></div>';
   h+='<form class="form" id="f-auth" style="margin-top:16px">';
-  h+='<label class="f wide">Usuario<input id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(user||'')+'"></label>';
+  if(cloud)h+='<label class="f wide">Email de sincronización<input id="au-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>';
+  else h+='<label class="f wide">Usuario<input id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(user||'')+'"></label>';
   h+='<label class="f wide">Clave<input id="au-pass" name="password" type="password" autocomplete="'+(create?'new-password':'current-password')+'"></label>';
   if(create)h+='<label class="f wide">Repetí la clave<input id="au-pass2" name="password2" type="password" autocomplete="new-password"></label><div class="note wide">Usuario de 3 a 30 letras, números, punto, guion o guion bajo. Clave de al menos 8 caracteres.</div>';
-  if(!has&&!create)h+='<div class="note wide">Todavía no hay cuentas en este navegador. Si es tu primera vez, tocá «Crear cuenta»; si tenés un archivo de copia, usá «Restaurar copia».</div>';
+  if(cloud)h+='<div class="note wide">Para usar en este dispositivo la cuenta que ya tenés en otro. Antes tenés que haber activado «Sincronizar entre dispositivos» en Ajustes y datos desde el otro dispositivo.</div>';
+  if(!has&&!create&&!cloud)h+='<div class="note wide">Todavía no hay cuentas en este navegador. Si es tu primera vez, tocá «Crear cuenta»; si tenés un archivo de copia, usá «Restaurar copia».</div>';
   h+='<div class="wide alert" id="au-msg" hidden></div>';
-  h+='<div class="wide"><button class="btn block" type="submit" id="au-go">'+(create?'Crear cuenta':'Ingresar')+'</button></div></form>';
-  h+='<div class="note secure">'+ic('shield')+'<span>Tus datos se guardan <b>cifrados solo en este navegador</b>. No se envían a ningún servidor. Si olvidás la clave no hay forma de recuperarlos: descargá copias desde Ajustes.</span></div>';
+  h+='<div class="wide"><button class="btn block" type="submit" id="au-go">'+(create?'Crear cuenta':(cloud?'Traer mis datos':'Ingresar'))+'</button></div></form>';
+  h+='<div class="note secure">'+ic('shield')+'<span>Tus datos se guardan <b>cifrados en este navegador</b>. Solo salen de acá, siempre cifrados con tu clave, si activás la sincronización entre dispositivos. Si olvidás la clave no hay forma de recuperarlos: descargá copias desde Ajustes.</span></div>';
   h+='<div class="note" style="margin-top:12px"><label class="btn ghost sm" for="rs-file" style="cursor:pointer">'+ic('upload')+'Restaurar copia</label><input type="file" id="rs-file" accept=".json,application/json" hidden> <span>si ya tenés un archivo de copia.</span></div>';
   h+='</div></div>';
   el.innerHTML=h;
@@ -213,9 +216,11 @@ function startSession(user,key,state){
   $('#avatar').textContent=user.charAt(0).toUpperCase();
   setStatus('Sesión iniciada');
   renderAll();
+  if(typeof syStart==='function')syStart();
 }
 function submitAuth(e){
   e.preventDefault();
+  if(authMode==='sync'){syLoginSubmit();return}
   var u=normUser($('#au-user').value),p=$('#au-pass').value,btn=$('#au-go');
   if(!(window.crypto&&crypto.subtle)){authMsg('Este navegador no tiene el cifrado necesario. Abrí la app con HTTPS en un navegador actualizado.');return}
   if(!/^[a-z0-9._-]{3,30}$/.test(u)){authMsg('El usuario debe tener entre 3 y 30 letras, números, punto, guion o guion bajo.');return}
@@ -287,6 +292,7 @@ function deleteAccount(){
   var u=session.user,users=getUsers();
   delete users[u];putUsers(users);
   [DATA_PREFIX+u,DATA_PREFIX+u+'-pre4',DATA_PREFIX+u+'-preimport'].forEach(lsDel);
+  if(typeof syForget==='function')syForget(u);
   session=null;location.reload();
 }
 

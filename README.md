@@ -35,9 +35,21 @@ Botón **Resumen de tarjeta** en *Movimientos* y en *Cuotas*. Elegís (o arrastr
 ## Cuentas y privacidad
 
 - La app arranca vacía, sin datos ni categorías cargadas.
-- Para entrar se crea una cuenta con usuario y clave. Las cuentas viven **solo en el navegador** donde se crean.
-- Los datos se cifran con AES-GCM (llave derivada de la clave con PBKDF2, 250.000 iteraciones) antes de guardarse en `localStorage`. No se envían a ningún servidor.
+- Para entrar se crea una cuenta con usuario y clave. Las cuentas viven en el navegador donde se crean; para usarlas en otro dispositivo hay que activar la sincronización (ver abajo).
+- Los datos se cifran con AES-GCM (llave derivada de la clave con PBKDF2, 250.000 iteraciones) antes de guardarse en `localStorage`. Sin la sincronización activada no se envían a ningún servidor.
 - La clave no se guarda. Si se olvida, los datos no se pueden recuperar.
+
+## Sincronización entre dispositivos (opcional)
+
+Sirve para usar la misma cuenta en la computadora y en el celular. Usa un proyecto gratuito de [Supabase](https://supabase.com) (`js/sync.js`).
+
+- **Activar**: en Ajustes y datos → «Sincronizar entre dispositivos», con un email y la clave de la cuenta. **En el otro dispositivo**: pantalla de acceso → «Desde la nube» con ese email y clave; crea ahí tu usuario con tus datos.
+- **Qué se sube**: el mismo paquete cifrado (AES-GCM) que ya se guarda en el navegador, más la sal y el comprobante de clave. El servicio no puede leerlo. La clave que se usa para entrar al servicio es un derivado distinto (PBKDF2 con otra sal): ni tu clave ni la llave de cifrado salen del dispositivo.
+- **Acceso**: la tabla `bf_datos` tiene seguridad por fila; cada usuario solo ve y modifica su fila. La clave `anon` que está en `js/sync.js` es pública por diseño (no es la de servicio).
+- **Cuándo sincroniza**: unos segundos después de cada cambio, al volver a abrir la pestaña y cada minuto mientras está abierta. Si no hay conexión, queda pendiente y se envía al volver.
+- **Choques**: cada subida lleva un número de versión. Si dos dispositivos cambiaron lo mismo, la app pregunta si combinar (agrega lo que falta sin duplicar), usar la nube o usar este dispositivo, y antes guarda una copia descargable de lo local.
+- **Limitaciones**: el plan gratuito pausa el proyecto tras una semana sin uso (se reactiva desde el panel). Si olvidás la clave no hay recuperación. «Combinar» no borra nada: un movimiento borrado en un dispositivo puede reaparecer si el otro todavía lo tiene.
+- **Montar el tuyo**: crear un proyecto, ejecutar el SQL de la tabla `bf_datos` con sus políticas RLS (usuario dueño de su fila), desactivar «Confirm email» en Authentication → Sign In / Providers, y poner la URL y la clave `anon` en `js/sync.js`.
 
 ## Copias y actualizaciones sin perder datos
 
@@ -61,6 +73,7 @@ js/views-c.js       balance, ahorros, plan vs real y metas
 js/views-d.js       informes, exportación y ajustes
 js/resumenes.js     lectura de resúmenes de tarjeta en PDF (extracción, interpretación, propuesta)
 js/resumenes-ui.js  pantalla para revisar y cargar los resúmenes
+js/sync.js          sincronización cifrada entre dispositivos (Supabase)
 js/app.js           navegación y eventos
 vendor/pdfjs/       pdf.js 3.11.174 (lector de PDF, solo se carga al usarlo)
 tests/calc-tests.html   pruebas del motor de cálculo
