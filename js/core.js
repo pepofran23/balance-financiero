@@ -186,7 +186,6 @@ function normUser(u){return String(u||'').trim().toLowerCase()}
 function authMsg(t,ok){var m=$('#au-msg');if(!m)return;m.hidden=!t;m.textContent=t||'';m.className='wide alert'+(ok?' ok':'')}
 function renderAuth(msg,ok,user){
   var el=$('#auth'),users=getUsers(),has=Object.keys(users).length>0;
-  if(!has)authMode='create';
   var create=authMode==='create',h='';
   h+='<div class="authwrap"><div class="auth-brand"><span class="logo">'+ic('scale')+'</span><div><b>Balance financiero</b><small>Planificá, confirmá y controlá tu plata</small></div></div>';
   h+='<div class="card auth"><h1>'+(create?'Crear tu cuenta':'Ingresar')+'</h1><p class="note" style="margin:4px 0 16px">Planificá ingresos, egresos, cuotas y ahorros, y compará tu plan con lo que realmente pasó.</p>';
@@ -195,6 +194,7 @@ function renderAuth(msg,ok,user){
   h+='<label class="f wide">Usuario<input id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(user||'')+'"></label>';
   h+='<label class="f wide">Clave<input id="au-pass" name="password" type="password" autocomplete="'+(create?'new-password':'current-password')+'"></label>';
   if(create)h+='<label class="f wide">Repetí la clave<input id="au-pass2" name="password2" type="password" autocomplete="new-password"></label><div class="note wide">Usuario de 3 a 30 letras, números, punto, guion o guion bajo. Clave de al menos 8 caracteres.</div>';
+  if(!has&&!create)h+='<div class="note wide">Todavía no hay cuentas en este navegador. Si es tu primera vez, tocá «Crear cuenta»; si tenés un archivo de copia, usá «Restaurar copia».</div>';
   h+='<div class="wide alert" id="au-msg" hidden></div>';
   h+='<div class="wide"><button class="btn block" type="submit" id="au-go">'+(create?'Crear cuenta':'Ingresar')+'</button></div></form>';
   h+='<div class="note secure">'+ic('shield')+'<span>Tus datos se guardan <b>cifrados solo en este navegador</b>. No se envían a ningún servidor. Si olvidás la clave no hay forma de recuperarlos: descargá copias desde Ajustes.</span></div>';
@@ -234,7 +234,7 @@ function submitAuth(e){
     }).catch(function(){btn.disabled=false;authMsg('No se pudo crear la cuenta.')});
   }else{
     var rec=users[u];
-    if(!rec){btn.disabled=false;authMsg('Usuario o clave incorrectos.');return}
+    if(!rec){btn.disabled=false;authMsg(Object.keys(users).length?'Usuario o clave incorrectos.':'No hay cuentas en este navegador. Tocá «Crear cuenta» o restaurá una copia.');return}
     deriveKey(p,unb64(rec.salt)).then(function(key){
       return decryptJson(key,rec.check).then(function(){
         var raw=lsGet(DATA_PREFIX+u),pack=raw?JSON.parse(raw):null;
