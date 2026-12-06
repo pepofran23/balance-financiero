@@ -313,6 +313,19 @@ t('resumen: las copias con cardMap de la versión anterior se limpian sin romper
   S=JSON.parse(JSON.stringify(emptyState()));S.cardMap={x:'y'};ensureState();is(S.cardMap,undefined);is(S.v,4);
 });
 
+t('entidades: Mercado Pago y Préstamos se reconocen y filtran como las tarjetas',function(){
+  fresh('2026-12');
+  var a=item({tipo:'egreso',cat:'Tarjeta',desc:'tele',inicio:'2026-12',monto:100,cuotas:3,tarjeta:'Visa'});
+  var b=item({tipo:'egreso',cat:'Otros',desc:'Compra Mercado Pago',inicio:'2026-12',monto:200,cuotas:3});
+  var c=item({tipo:'egreso',cat:'Préstamos',desc:'Banco',inicio:'2026-12',monto:300,cuotas:12});
+  var d=item({tipo:'egreso',cat:'Otros',desc:'suelta',inicio:'2026-12',monto:50,cuotas:2});
+  var e=item({tipo:'egreso',cat:'Otros',desc:'x',inicio:'2026-12',monto:70,cuotas:2,tarjeta:'mercadopago'});
+  is(entidadDe(a),'Visa');is(entidadDe(b),'Mercado Pago');is(entidadDe(c),'Préstamos');is(entidadDe(d),'');is(entidadDe(e),'Mercado Pago');
+  is(financiaciones(0,'Mercado Pago').length,2);is(financiaciones(0,'Préstamos').length,1);is(financiaciones(0,'__none').length,1);is(financiaciones(0,'').length,5);
+  var T=tarjetasEnCuotas();is(T.none,1);is(T.cards.map(function(x){return x.name+':'+x.n}).join(','),'Mercado Pago:2,Préstamos:1,Visa:1');
+  is(usedCards().indexOf('Mercado Pago')>-1&&usedCards().indexOf('Préstamos')>-1,true);
+});
+
 /* sincronización: partes que no necesitan red */
 t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
   is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);

@@ -262,7 +262,7 @@ function captureForm(){
   if(g('f-later'))form.later=g('f-later').checked;
 }
 function nCuotas(){var n=parseInt(form.cuotas,10);return form.modo==='unico'?1:(form.modo==='mensual'?0:n)}
-function usedCards(){var o={};S.items.forEach(function(i){if(i.tarjeta)o[i.tarjeta]=1});return Object.keys(o)}
+function usedCards(){var o={},out=[];ENTIDADES.concat(S.items.map(function(i){return entidadDe(i)})).forEach(function(n){if(n&&!o[normTxt(n)]){o[normTxt(n)]=1;out.push(n)}});return out}
 function openForm(f){form=f;form.open=true;renderModal();var first=$('#f-monto')||$('#f-newname');if(first)first.focus()}
 function closeForm(){form.open=false;$('#modal').hidden=true;$('#modal').innerHTML='';document.body.classList.remove('modal-open')}
 function renderModal(){
@@ -294,7 +294,7 @@ function renderModal(){
     }
     h+='<label class="f">'+(form.tipo==='ingreso'?'Día de cobro':'Día de vencimiento')+' <small>(opcional)</small><input id="f-dia" type="number" min="1" max="31" step="1" value="'+esc(form.dia)+'" placeholder="1 a 31"></label>';
     h+='<label class="f">Medio de pago <small>(opcional)</small><select id="f-pago"><option value="">Sin especificar</option>'+PAGOS.map(function(p){return '<option'+(form.pago===p?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>';
-    if(form.tipo==='egreso'&&(isCu||form.pago==='Tarjeta de crédito'))h+='<label class="f">Tarjeta <small>(opcional)</small><input id="f-tarjeta" list="dl-cards" value="'+esc(form.tarjeta)+'" placeholder="Ej: Visa" maxlength="30"></label><datalist id="dl-cards">'+usedCards().map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
+    if(form.tipo==='egreso'&&(isCu||form.pago==='Tarjeta de crédito'))h+='<label class="f">Tarjeta o entidad <small>(opcional)</small><input id="f-tarjeta" list="dl-cards" value="'+esc(form.tarjeta)+'" placeholder="Ej: Visa, Mercado Pago, Préstamos" maxlength="30"></label><datalist id="dl-cards">'+usedCards().map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
     if(rec&&form.modo==='mensual')h+='<label class="check wide"><input type="checkbox" id="f-later"'+(form.later?' checked':'')+'> Aplicar también a todos los meses siguientes de «'+esc(form.cat)+'»</label>';
     h+='<div class="preview wide" id="f-prev"></div>';
     h+='<div class="alert wide" id="f-err" role="alert"'+(form.err?'':' hidden')+'>'+esc(form.err)+'</div>';

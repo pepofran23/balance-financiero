@@ -11,7 +11,7 @@ function renderCuotas(){
   h+=pageHead('Cuotas y financiaciones','Cada compra en cuotas alimenta sola los meses futuros del plan. La cuota del mes se cuenta como pagada.','<button class="btn ghost" type="button" data-act="new-card">'+ic('upload')+'Resumen de tarjeta</button><button class="btn" type="button" data-act="new-cuota">'+ic('plus')+'Nueva financiación</button>');
   if(TJ.cards.length){
     var opt=function(v,t){return '<option value="'+esc(v)+'"'+((cu.tarjeta===v||(v!==''&&v!=='__none'&&normTxt(cu.tarjeta)===normTxt(v)))?' selected':'')+'>'+esc(t)+'</option>'};
-    h+='<div class="card filters"><div class="fl-row"><label class="f sm">Tarjeta<select id="cu-card">'+opt('','Todas las tarjetas')+TJ.cards.map(function(c){return opt(c.name,c.name+' ('+c.n+')')}).join('')+(TJ.none?opt('__none','Sin tarjeta indicada ('+TJ.none+')'):'')+'</select></label>'+(cu.tarjeta?'<button class="btn ghost sm" type="button" data-act="cu-card-all">Ver todas</button>':'')+'</div></div>';
+    h+='<div class="card filters"><div class="fl-row"><label class="f sm">Tarjeta o entidad<select id="cu-card">'+opt('','Todas')+TJ.cards.map(function(c){return opt(c.name,c.name+' ('+c.n+')')}).join('')+(TJ.none?opt('__none','Sin indicar ('+TJ.none+')'):'')+'</select></label>'+(cu.tarjeta?'<button class="btn ghost sm" type="button" data-act="cu-card-all">Ver todas</button>':'')+'</div></div>';
   }
   h+='<div class="tiles">';
   h+=kpi('card','Cuotas activas',String(R.activas),R.n-R.activas>0?(R.n-R.activas)+' por empezar':'En curso este mes','','acc');
@@ -27,7 +27,7 @@ function renderCuotas(){
     h+='<div class="cols c-fin">';
     list.forEach(function(f){
       var i=f.it,estPill=f.est==='activa'?pill('En curso','acc'):(f.est==='futura'?pill('Por empezar','warn'):pill('Terminada','pos')),open=!!cu.open[i.id];
-      h+='<div class="card fin'+(open?' open':'')+'"><button type="button" class="fin-h fin-tg" data-cutg="'+esc(i.id)+'" aria-expanded="'+open+'"><span class="fin-chev">'+ic('chev')+'</span><span class="fin-t"><b>'+esc(i.desc||i.cat)+'</b><small>'+esc(i.cat)+(i.tarjeta?' · '+esc(i.tarjeta):'')+(i.pago?' · '+esc(i.pago):'')+'</small></span><span class="fin-m">'+money2(i.monto)+'<small>por cuota</small></span></button>';
+      h+='<div class="card fin'+(open?' open':'')+'"><button type="button" class="fin-h fin-tg" data-cutg="'+esc(i.id)+'" aria-expanded="'+open+'"><span class="fin-chev">'+ic('chev')+'</span><span class="fin-t"><b>'+esc(i.desc||i.cat)+'</b><small>'+esc(i.cat)+(entidadDe(i)?' · '+esc(entidadDe(i)):'')+(i.pago?' · '+esc(i.pago):'')+'</small></span><span class="fin-m">'+money2(i.monto)+'<small>por cuota</small></span></button>';
       h+='<div class="fin-n">'+(f.est==='activa'?'Cuota <b>'+f.actual+'</b> de '+f.N:(f.est==='futura'?'Empieza en <b>'+esc(labL(f.s))+'</b>':'<b>'+f.N+'</b> de '+f.N+' pagadas'))+' '+estPill+'</div>';
       h+=progress(f.pag/f.N,f.est==='terminada'?'pos':'');
       if(!open){h+='</div>';return}

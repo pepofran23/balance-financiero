@@ -21,7 +21,7 @@ function exportData(kind){
     return {name:'movimientos',head:['Mes','Día','Tipo','Categoría','Descripción','Medio de pago','Tarjeta','Cuota','Monto plan','Monto real','Confirmado'],rows:rows};
   }
   return {name:'cuotas',head:['Descripción','Categoría','Tarjeta','Valor de la cuota','Cantidad de cuotas','Cuota actual','Pagadas','Pendientes','Total de la compra','Saldo pendiente','Primera cuota','Última cuota','Estado'],rows:financiaciones(NOW).map(function(f){
-    return [f.it.desc||f.it.cat,f.it.cat,f.it.tarjeta||'',f.it.monto,f.N,f.actual||'',f.pag,f.pend,f.total,f.saldo,idxToYm(f.s),idxToYm(f.fin),f.est];
+    return [f.it.desc||f.it.cat,f.it.cat,entidadDe(f.it),f.it.monto,f.N,f.actual||'',f.pag,f.pend,f.total,f.saldo,idxToYm(f.s),idxToYm(f.fin),f.est];
   })};
 }
 function doExport(kind,fmt){

@@ -86,18 +86,31 @@ function finOf(it,ref){
   var est=n<1?'futura':(n>N?'terminada':'activa');
   return {it:it,s:s,N:N,fin:fin,actual:est==='activa'?n:null,pag:pag,pend:pend,total:N*it.monto,pagado:pag*it.monto,saldo:pend*it.monto,cuotaMes:est==='activa'?it.monto:0,est:est};
 }
-/* Filtro por tarjeta: undefined/'' = todas, '__none' = las que no tienen tarjeta, o el nombre de una tarjeta. */
+/* «Tarjeta o entidad» de una financiación: la que se indicó; si no hay, se reconoce Préstamos (por categoría)
+   y Mercado Pago (por categoría o descripción). Mercado Pago y los préstamos no son tarjetas, pero se pagan en
+   cuotas y se filtran igual. */
+var ENTIDADES=['Mercado Pago','Préstamos'];
+function sinAcentos(s){return normTxt(s).normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function entidadDe(i){
+  var t=String(i.tarjeta||'').trim();
+  if(t){var k=sinAcentos(t);if(k==='prestamos'||k==='prestamo')return 'Préstamos';if(/^mercado ?pago$/.test(k))return 'Mercado Pago';return t}
+  var c=sinAcentos(i.cat);
+  if(c==='prestamos'||c==='prestamo')return 'Préstamos';
+  if(/mercado ?pago/.test(c+' '+sinAcentos(i.desc)))return 'Mercado Pago';
+  return '';
+}
+/* Filtro: undefined/'' = todas, '__none' = las que no tienen tarjeta ni entidad, o el nombre elegido. */
 function cardMatch(i,tarjeta){
   if(!tarjeta)return true;
-  if(tarjeta==='__none')return !String(i.tarjeta||'').trim();
-  return normTxt(i.tarjeta)===normTxt(tarjeta);
+  if(tarjeta==='__none')return !entidadDe(i);
+  return normTxt(entidadDe(i))===normTxt(tarjeta);
 }
 /* Tarjetas que aparecen en las financiaciones, con cuántas tiene cada una. */
 function tarjetasEnCuotas(){
   var o={},none=0,out=[];
   S.items.forEach(function(i){
     if(i.tipo!=='egreso'||!(i.cuotas>0)||isAh(i.cat))return;
-    var n=String(i.tarjeta||'').trim();
+    var n=entidadDe(i);
     if(!n){none++;return}
     var k=normTxt(n);if(!o[k])o[k]={name:n,n:0};o[k].n++;
   });
