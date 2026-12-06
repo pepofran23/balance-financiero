@@ -16,8 +16,10 @@ function invalidate(){_mc=null}
 function computeBase(){
   if(_mc)return _mc;
   var c=S.config,start=ym(c.inicio),rows=[],acc=c.ahorro,accR=c.ahorro,fundP=c.ahorro,fundC=c.ahorro,sob=c.sobrante!==false;
+  /* Retiros de ahorro: bajan el fondo, pero no cuentan como gasto del mes (se pagan con plata ya ahorrada). */
+  var retAt={};(S.retiros||[]).forEach(function(t){var i=ym(t.mes);if(i>=start&&isAh(t.cat))retAt[i]=(retAt[i]||0)+t.monto});
   for(var k=0;k<60;k++){
-    var idx=start+k,ing=[],egr=[],byCat={},byCatR={},ingBy={},ingByR={},extras=0,ingFijo=0,gas=0,ah=0,ingR=0,gasR=0,ahR=0,ahC=0,ahCP=0,nL=0,nC=0,cuo=0,fij=0;
+    var idx=start+k,ret=retAt[idx]||0,ing=[],egr=[],byCat={},byCatR={},ingBy={},ingByR={},extras=0,ingFijo=0,gas=0,ah=0,ingR=0,gasR=0,ahR=0,ahC=0,ahCP=0,nL=0,nC=0,cuo=0,fij=0;
     S.items.forEach(function(it){
       var a=amountAt(it,idx);if(!a)return;
       var key=it.id+'|'+idxToYm(idx),cf=S.conf[key],real=cf?cf.m:a.monto;
@@ -33,10 +35,10 @@ function computeBase(){
       }
     });
     var ingTot=ingFijo+extras,res=ingTot-gas-ah,sb=res-c.uso,resR=ingR-gasR-ahR,sbR=resR-c.uso;
-    acc+=ah+(sob?sb:Math.min(0,sb));
-    accR+=ahR+(sob?sbR:Math.min(0,sbR));
-    fundP+=ah;fundC+=ahC;
-    rows.push({idx:idx,ing:ing,egr:egr,byCat:byCat,byCatR:byCatR,ingBy:ingBy,ingByR:ingByR,extras:extras,ingFijo:ingFijo,ingTot:ingTot,gas:gas,ah:ah,egr$:gas+ah,res:res,uso:c.uso,sob:sb,acc:acc,
+    acc+=ah+(sob?sb:Math.min(0,sb))-ret;
+    accR+=ahR+(sob?sbR:Math.min(0,sbR))-ret;
+    fundP+=ah-ret;fundC+=ahC-ret;
+    rows.push({ret:ret,idx:idx,ing:ing,egr:egr,byCat:byCat,byCatR:byCatR,ingBy:ingBy,ingByR:ingByR,extras:extras,ingFijo:ingFijo,ingTot:ingTot,gas:gas,ah:ah,egr$:gas+ah,res:res,uso:c.uso,sob:sb,acc:acc,
       ingR:ingR,gasR:gasR,ahR:ahR,resR:resR,sobR:sbR,accR:accR,fundP:fundP,fundC:fundC,ahC:ahC,ahCP:ahCP,nL:nL,nC:nC,cuo:cuo,fij:fij});
   }
   /* Deuda en cuotas: lo que falta pagar después del mes actual (convención de la planilla). Sin ahorros. */
@@ -202,12 +204,49 @@ function budgetFor(r){
   return {rows:rows,global:{limit:g,plan:r.gas,real:r.gasR,pct:gp,left:g>0?g-r.gasR:null,state:gp==null?'sin':(gp>1?'over':(gp>=.8?'warn':'ok'))}};
 }
 
+/* ---------- ahorros: saldo de cada ahorro y retiros ---------- */
+/* Saldo de un ahorro (categoría de ahorro) hasta el mes idx: saldo inicial + aportes − retiros.
+   Un aporte cuenta si está confirmado (con su monto real) o si es de un mes futuro (planificado);
+   un aporte vencido y sin confirmar todavía no cuenta. Con all=true cuenta también esos (proyección). */
+function ahorroSaldoAt(c,idx,all){
+  var B=computeBase(),start=B.rows[0].idx,s=+c.ini||0;
+  B.rows.forEach(function(r){
+    if(r.idx>idx)return;
+    r.egr.forEach(function(x){
+      if(x.it.cat!==c.name)return;
+      if(x.done)s+=x.real;else if(all||r.idx>NOW)s+=x.monto;
+    });
+  });
+  (S.retiros||[]).forEach(function(t){var i=ym(t.mes);if(t.cat===c.name&&i>=start&&i<=idx)s-=t.monto});
+  return s;
+}
+function retirosDe(name){
+  var start=computeBase().rows[0].idx;
+  return (S.retiros||[]).filter(function(t){return t.cat===name&&ym(t.mes)>=start}).sort(function(a,b){return ym(a.mes)-ym(b.mes)});
+}
+/* Un registro por ahorro con lo que hay hoy, lo retirado y lo proyectado; más lo que no está asignado a ningún ahorro. */
+function ahorroPots(){
+  var B=computeBase(),end=B.rows[B.rows.length-1].idx,pots=[],sumIni=0,hoyTot=0,proyTot=0,retTot=0;
+  S.cats.egreso.filter(function(c){return c.ahorro}).forEach(function(c){
+    var rets=retirosDe(c.name),retHoy=0,retAll=0,aport=0,n=0;
+    rets.forEach(function(t){retAll+=t.monto;if(ym(t.mes)<=NOW)retHoy+=t.monto});
+    B.rows.forEach(function(r){r.egr.forEach(function(x){if(x.it.cat===c.name){n++;if(x.done&&r.idx<=NOW)aport+=x.real}})});
+    var p={cat:c,name:c.name,ini:+c.ini||0,aport:aport,n:n,rets:rets,retHoy:retHoy,retAll:retAll,hoy:ahorroSaldoAt(c,NOW,false),proy:ahorroSaldoAt(c,end,true)};
+    sumIni+=p.ini;hoyTot+=p.hoy;proyTot+=p.proy;retTot+=retAll;pots.push(p);
+  });
+  var sin=S.config.ahorro-sumIni;
+  return {pots:pots,sinAsignar:sin,hoyTotal:hoyTot+sin,proyTotal:proyTot+sin,retTotal:retTot,end:end};
+}
+
 /* ---------- metas de ahorro ---------- */
-/* Aportes de una meta por mes: los cargados a mano más lo confirmado en la categoría de ahorro vinculada. */
+/* Aportes de una meta por mes: los cargados a mano más lo confirmado en la categoría de ahorro vinculada, menos lo retirado de ese ahorro. */
 function goalDeposits(m){
   var dep={};
   (m.aportes||[]).forEach(function(a){var i=ym(a.fecha);dep[i]=(dep[i]||0)+a.monto});
-  if(m.cat)computeBase().rows.forEach(function(r){r.egr.forEach(function(x){if(x.done&&x.it.cat===m.cat)dep[r.idx]=(dep[r.idx]||0)+x.real})});
+  if(m.cat){
+    computeBase().rows.forEach(function(r){r.egr.forEach(function(x){if(x.done&&x.it.cat===m.cat)dep[r.idx]=(dep[r.idx]||0)+x.real})});
+    (S.retiros||[]).forEach(function(t){var i=ym(t.mes);if(t.cat===m.cat&&i<=NOW)dep[i]=(dep[i]||0)-t.monto});
+  }
   return dep;
 }
 function goalInfo(m){

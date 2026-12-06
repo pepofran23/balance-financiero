@@ -357,6 +357,48 @@ t('resumen: cada banco se carga en su propia categoría',function(){
   cc.catDef='';
 });
 
+/* ahorros por separado y retiros */
+function ahSetup(){
+  fresh(idxToYm(NOW-2));S.config.ahorro=1000;
+  S.cats.egreso.push({name:'Dólares',fija:false,ahorro:true});
+  var a=item({tipo:'egreso',cat:'Ahorro',desc:'aporte',inicio:idxToYm(NOW-2),monto:500,cuotas:0});
+  S.conf[a.id+'|'+idxToYm(NOW-2)]={m:500};S.conf[a.id+'|'+idxToYm(NOW-1)]={m:400};
+  S.cats.egreso.filter(function(c){return c.name==='Ahorro'})[0].ini=300;
+  S.retiros.push({id:'r1',cat:'Ahorro',mes:idxToYm(NOW-1),monto:200,desc:'vacaciones'},{id:'r2',cat:'Ahorro',mes:idxToYm(NOW+1),monto:100,desc:'futuro'});
+  invalidate();return a;
+}
+t('ahorros: cada ahorro muestra lo que queda (saldo inicial + aportes confirmados − retiros)',function(){
+  ahSetup();var P=ahorroPots(),p=P.pots.filter(function(x){return x.name==='Ahorro'})[0];
+  eq(p.ini,300);eq(p.aport,900);eq(p.retHoy,200);eq(p.retAll,300);eq(p.hoy,1000,'hoy: 300 + 500 + 400 − 200 (el aporte de este mes sin confirmar no cuenta)');
+  eq(p.proy,29900);is(p.rets.length,2);
+  eq(P.pots.filter(function(x){return x.name==='Dólares'})[0].hoy,0);
+});
+t('ahorros: lo que no está asignado a un ahorro y el total',function(){
+  ahSetup();var P=ahorroPots();eq(P.sinAsignar,700);eq(P.hoyTotal,1700);eq(P.retTotal,300);
+});
+t('ahorros: el retiro baja el fondo pero no cuenta como gasto del mes',function(){
+  ahSetup();var r=rowAt(NOW-1);eq(r.ret,200);eq(r.gas,0);eq(r.res,-500,'libre del mes sin cambios');
+  eq(r.fundC,1000+900-200,'fondo obtenido a ese mes');
+  eq(rowAt(NOW+57).fundP,1000+30000-300,'fondo planificado al final');
+  var sinRet=S.retiros;S.retiros=[];invalidate();var f0=rowAt(NOW+57).fundP;S.retiros=sinRet;invalidate();eq(f0-rowAt(NOW+57).fundP,300);
+});
+t('ahorros: un retiro de una categoría que no es de ahorro se ignora',function(){
+  ahSetup();S.retiros.push({id:'r3',cat:'Alquiler',mes:idxToYm(NOW),monto:999,desc:''});invalidate();
+  eq(rowAt(NOW).ret,0);eq(ahorroPots().retTotal,300);
+});
+t('ahorros: se descartan retiros inválidos al cargar los datos',function(){
+  ahSetup();S.retiros.push({id:'x',cat:'Ahorro',mes:'mal',monto:5},{id:'y',cat:'Ahorro',mes:'2027-01',monto:0},{cat:'Ahorro',mes:'2027-01',monto:7});
+  ensureState();is(S.retiros.length,3);is(S.retiros.every(function(r){return !!r.id&&r.monto>0}),true);
+});
+t('ahorros: el retiro baja el avance de la meta vinculada',function(){
+  ahSetup();var m={id:'m1',nombre:'Viaje',monto:5000,fecha:idxToYm(NOW+12),acum:0,mensual:0,cat:'Ahorro',aportes:[]};
+  S.metas.push(m);eq(goalInfo(m).tot,500+400-200);
+});
+t('ahorros: combinar datos agrega los retiros que faltan sin duplicar',function(){
+  ahSetup();var inc=JSON.parse(JSON.stringify(S));inc.retiros.push({id:'r9',cat:'Ahorro',mes:idxToYm(NOW),monto:50,desc:'otro'});
+  mergeInto(normalizeIncoming(inc));is(S.retiros.length,3);mergeInto(normalizeIncoming(inc));is(S.retiros.length,3);
+});
+
 /* sincronización: partes que no necesitan red */
 t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
   is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);

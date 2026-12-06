@@ -141,42 +141,122 @@ function renderAhorros(){
   var first=rows[0],last=rows[rows.length-1];
   var planW=sumBy(rows,function(r){return r.ah}),obtW=sumBy(rows,function(r){return r.ahC});
   var past=rows.filter(function(r){return r.idx<=NOW}),planPast=sumBy(past,function(r){return r.ah}),obtPast=sumBy(past,function(r){return r.ahC});
-  var pend=pendingPast(rows,true);
-  var h=pageHead('Ahorros','El ahorro es un egreso que separás para tu fondo. Lo planificado se carga en Movimientos; cuando lo depositás de verdad, lo confirmás acá.','<button class="btn" type="button" data-addcat="egreso|'+esc((ahCats[0]||{name:''}).name)+'">'+ic('plus')+'Planificar ahorro</button>');
+  var pend=pendingPast(rows,true),P=ahorroPots();
+  var h=pageHead('Ahorros','Cada categoría de ahorro es un ahorro aparte. Lo planificado se carga en Movimientos y se confirma acá cuando lo depositás; si sacás plata de un ahorro, registralo y te muestra lo que queda.','<button class="btn ghost" type="button" data-ret="">'+ic('download')+'Sacar plata de un ahorro</button><button class="btn" type="button" data-addcat="egreso|'+esc((ahCats[0]||{name:''}).name)+'">'+ic('plus')+'Planificar ahorro</button>');
   h+='<div class="tiles">';
+  h+=kpi('wallet','Disponible en tus ahorros hoy',money(P.hoyTotal),'Lo confirmado más tu ahorro inicial, menos lo que retiraste'+(P.retTotal>0?' ('+money(P.retTotal)+' retirados en total)':''),'acc','acc');
   h+=kpi('coins','Ahorro planificado',money(planW),'De '+esc(labL(first.idx))+' a '+esc(labL(last.idx)),'acc','acc');
   h+=kpi('check','Ahorro obtenido (confirmado)',money(obtW),planPast>0?Math.round(obtPast/planPast*100)+'% de lo planificado hasta este mes':'Todavía no hay meses vencidos con ahorro planificado','pos','pos');
-  h+=kpi('trend','Fondo proyectado a '+labL(last.idx),money(last.fundP),'Parte de '+money(c.ahorro)+' (ahorro actual) más tus aportes planificados','');
+  h+=kpi('trend','Fondo proyectado a '+labL(last.idx),money(last.fundP),'Parte de '+money(c.ahorro)+' (ahorro actual) más tus aportes planificados, menos tus retiros','');
   h+=kpi('clock','Por confirmar hasta este mes',pend.n?money(pend.amt):'Al día',pend.n?pend.n+(pend.n===1?' aporte sin confirmar':' aportes sin confirmar'):'No tenés aportes vencidos sin confirmar',pend.n?'':'pos');
   h+='</div>';
   var ser=[{label:'Planificado',color:'var(--accent)',dash:'6 4',get:function(r){return r.fundP}},{label:'Obtenido (confirmado)',color:'var(--pos)',get:function(r){return r.idx<=NOW?r.fundC:null}}];
   if(planW>0||obtW>0)h+='<div class="card"><div class="card-h"><h3>Fondo de ahorro</h3></div><div class="sub">Ahorro actual más aportes. El obtenido solo cuenta lo que confirmaste.</div>'+legendHtml(ser)+multiLine(rows,ser,'Fondo de ahorro planificado y obtenido')+'</div>';
-  h+='<div class="phead sub"><div><h3 class="ptitle sm">Por categoría de ahorro</h3></div></div>';
+  h+='<div class="phead sub"><div><h3 class="ptitle sm">Cada ahorro</h3><p class="psub">Lo que tenés hoy en cada uno: saldo inicial más lo que ya confirmaste, menos lo que sacaste.</p></div></div>';
   if(!ahCats.length){h+='<div class="card">'+emptyBox('coins','No tenés categorías de ahorro','Marcá una categoría de egreso como «ahorro» en Movimientos → Categorías.')+'</div>'}
   else{
     h+='<div class="cols c-2">';
-    ahCats.forEach(function(ct){
-      var pl=0,ob=0,n=0;
-      rows.forEach(function(r){r.egr.forEach(function(x){if(x.it.cat===ct.name){pl+=x.monto;n++;if(x.done)ob+=x.real}})});
+    P.pots.forEach(function(p){
+      var ct=p.cat,pl=0,ob=0;
+      rows.forEach(function(r){r.egr.forEach(function(x){if(x.it.cat===ct.name){pl+=x.monto;if(x.done)ob+=x.real}})});
       var pc=pl>0?Math.min(1,ob/pl):0;
-      h+='<div class="card"><div class="meta-h"><h3>'+esc(ct.name)+'</h3><span class="note">'+n+(n===1?' aporte':' aportes')+' en el período</span></div><div class="bigline">'+money(pl)+' <small class="note">planificado</small></div>'+progress(pc,'pos')+'<div>Obtenido <b class="pos">'+money(ob)+'</b> <span class="note">('+Math.round(pc*100)+'%)</span></div><div class="actions start" style="margin-top:10px"><button class="btn ghost sm" type="button" data-addcat="egreso|'+esc(ct.name)+'">+ Planificar</button></div></div>';
+      h+='<div class="card pot"><div class="meta-h"><h3>'+esc(ct.name)+'</h3><span class="note">'+p.n+(p.n===1?' aporte':' aportes')+' · '+p.rets.length+(p.rets.length===1?' retiro':' retiros')+'</span></div>';
+      h+='<div class="bigline'+(p.hoy<0?' neg':'')+'">'+money(p.hoy)+' <small class="note">disponible hoy</small></div>';
+      h+='<div class="dl"><span>Saldo inicial <small>lo que ya tenías ahorrado</small></span><input class="cin" inputmode="decimal" data-potini="'+esc(ct.name)+'" aria-label="Saldo inicial de '+esc(ct.name)+'" value="'+esc(fmtIn(p.ini))+'"></div>';
+      h+='<div class="dl"><span>+ Aportes confirmados</span><b>'+money(p.aport)+'</b></div>';
+      h+='<div class="dl"><span>− Retirado hasta hoy</span><b'+(p.retHoy>0?' class="neg"':'')+'>'+money(p.retHoy)+'</b></div>';
+      h+='<div class="dl"><span><b>= Queda hoy</b></span><b>'+money(p.hoy)+'</b></div>';
+      h+='<div class="dl"><span>Proyectado a '+esc(labL(P.end))+' <small>con lo planificado y los retiros</small></span><b>'+money(p.proy)+'</b></div>';
+      h+='<div style="margin-top:8px">'+progress(pc,'pos')+'<div class="note">Aportes: obtenido '+money(ob)+' de '+money(pl)+' planificado ('+Math.round(pc*100)+'%)</div></div>';
+      h+='<div class="actions start" style="margin-top:10px"><button class="btn ghost sm" type="button" data-ret="'+esc(ct.name)+'">'+ic('download')+'Sacar plata</button><button class="btn ghost sm" type="button" data-addcat="egreso|'+esc(ct.name)+'">+ Planificar</button></div></div>';
     });
     h+='</div>';
+    if(Math.abs(P.sinAsignar)>=0.5)h+='<p class="note">'+(P.sinAsignar>0?'Te quedan <b>'+money(P.sinAsignar)+'</b> de tu ahorro inicial (Ajustes y datos) sin asignar a un ahorro en particular: pasalos a un saldo inicial de arriba para que cada ahorro muestre lo suyo.':'Los saldos iniciales de arriba suman <b>'+money(-P.sinAsignar)+'</b> más que tu ahorro inicial de Ajustes y datos.')+'</p>';
   }
-  var ahRows=rows.filter(function(r){return r.egr.some(function(x){return x.ah})});
+  var allRets=[];P.pots.forEach(function(p){p.rets.forEach(function(t){allRets.push({t:t,pot:p})})});
+  allRets.sort(function(a,b){return ym(b.t.mes)-ym(a.t.mes)});
+  h+='<div class="phead sub"><div><h3 class="ptitle sm">Retiros de ahorro</h3><p class="psub">Plata que sacaste de un ahorro. No cuenta como gasto del mes: solo baja ese ahorro.</p></div></div>';
+  if(!allRets.length)h+='<div class="card">'+emptyBox('coins','Todavía no sacaste plata de ningún ahorro','Cuando lo hagas, registralo con «Sacar plata de un ahorro» y vas a ver lo que queda.')+'</div>';
+  else{
+    h+='<div class="scroll"><table class="bal"><thead><tr><th>Mes</th><th>Ahorro</th><th>Motivo</th><th>Retiro</th><th>Queda en ese ahorro</th><th></th></tr></thead><tbody>';
+    allRets.forEach(function(x){
+      var i=ym(x.t.mes),q=ahorroSaldoAt(x.pot.cat,i,false);
+      h+='<tr><td>'+esc(labL(i))+(i>NOW?' <span class="pill mute">Planificado</span>':'')+'</td><td>'+esc(x.pot.name)+'</td><td>'+esc(x.t.desc||'–')+'</td><td><b class="neg">−'+money(x.t.monto)+'</b></td><td>'+(q<0?'<b class="neg">'+money(q)+'</b>':money(q))+'</td><td><button class="icon-btn danger" type="button" data-delret="'+esc(x.t.id)+'" aria-label="Borrar retiro">'+ic('trash')+'</button></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  var ahRows=rows.filter(function(r){return r.ret>0||r.egr.some(function(x){return x.ah})});
   h+='<div class="phead sub"><div><h3 class="ptitle sm">Aportes mes a mes</h3><p class="psub">Tocá un mes para confirmar lo que depositaste.</p></div></div>';
   if(!ahRows.length){h+='<div class="card">'+emptyBox('coins','Todavía no planificaste ahorros','Cargá un egreso en una categoría de ahorro.')+'</div>'}
   else{
-    h+='<div class="scroll"><table class="bal"><thead><tr><th>Mes</th><th>Estado</th><th>Planificado</th><th>Obtenido</th><th>Diferencia</th><th>Fondo planificado</th><th>Fondo obtenido</th></tr></thead><tbody>';
+    h+='<div class="scroll"><table class="bal"><thead><tr><th>Mes</th><th>Estado</th><th>Planificado</th><th>Obtenido</th><th>Diferencia</th><th>Retiros</th><th>Fondo planificado</th><th>Fondo obtenido</th></tr></thead><tbody>';
     ahRows.forEach(function(r){
       var open=!!openAh[r.idx],lines=r.egr.filter(function(x){return x.ah}),done=lines.filter(function(x){return x.done}),obt=r.ahC,planDone=r.ahCP,diff=obt-planDone;
-      h+='<tr class="row'+(open?' open':'')+(r.idx===NOW?' now':'')+'" data-tg="ah:'+r.idx+'" tabindex="0" role="button" aria-expanded="'+open+'"><td><span class="chev">'+ic('chev')+'</span>'+esc(labL(r.idx))+'</td><td>'+stateOf(r,true)+'</td><td>'+money(r.ah)+'</td><td>'+(done.length?'<b>'+money(obt)+'</b>':'<span class="note">–</span>')+'</td><td>'+(done.length&&Math.abs(diff)>=0.5?'<span class="dev '+(diff>0?'pos':'neg')+'">'+signed(diff)+'</span>':'<span class="note">–</span>')+'</td><td>'+money(r.fundP)+'</td><td>'+(r.idx<=NOW?money(r.fundC):'<span class="note">–</span>')+'</td></tr>';
-      if(open)h+='<tr class="detail"><td colspan="7">'+monthPanel(r,'ah')+'</td></tr>';
+      h+='<tr class="row'+(open?' open':'')+(r.idx===NOW?' now':'')+'" data-tg="ah:'+r.idx+'" tabindex="0" role="button" aria-expanded="'+open+'"><td><span class="chev">'+ic('chev')+'</span>'+esc(labL(r.idx))+'</td><td>'+stateOf(r,true)+'</td><td>'+money(r.ah)+'</td><td>'+(done.length?'<b>'+money(obt)+'</b>':'<span class="note">–</span>')+'</td><td>'+(done.length&&Math.abs(diff)>=0.5?'<span class="dev '+(diff>0?'pos':'neg')+'">'+signed(diff)+'</span>':'<span class="note">–</span>')+'</td><td>'+(r.ret>0?'<b class="neg">−'+money(r.ret)+'</b>':'<span class="note">–</span>')+'</td><td>'+money(r.fundP)+'</td><td>'+(r.idx<=NOW?money(r.fundC):'<span class="note">–</span>')+'</td></tr>';
+      if(open)h+='<tr class="detail"><td colspan="8">'+monthPanel(r,'ah')+'</td></tr>';
     });
     h+='</tbody></table></div>';
   }
   el.innerHTML=h;
 }
+
+/* ---------- sacar plata de un ahorro ---------- */
+function retClose(){var el=document.getElementById('modal4');if(el){el.hidden=true;el.innerHTML=''}}
+function retInfo(){
+  var sel=$('#rt-cat'),mes=$('#rt-mes'),mon=$('#rt-monto'),out=$('#rt-info');if(!sel||!mes||!out)return;
+  var c=S.cats.egreso.filter(function(x){return x.name===sel.value})[0];if(!c)return;
+  var i=ym(mes.value),disp=ahorroSaldoAt(c,i,false),v=parseAmount(mon.value),t='En «'+c.name+'» hay '+money(disp)+' disponible a '+labL(i)+'.',warn=false;
+  if(v>0){var q=disp-v;t+=' Después de sacar '+money(v)+' queda '+money(q)+'.';warn=q<0}
+  out.className='wide alert'+(warn?'':' info');out.textContent=t;
+}
+function retOpen(pre){
+  var pots=S.cats.egreso.filter(function(c){return c.ahorro});
+  if(!pots.length){toast('Primero marcá una categoría de egreso como «ahorro» en Movimientos → Categorías');return}
+  var el=document.getElementById('modal4');
+  if(!el){el=document.createElement('div');el.id='modal4';document.body.appendChild(el)}
+  var rg=modelRange(),cur=idxToYm(Math.min(rg[1],Math.max(rg[0],NOW))),pick=pots.some(function(c){return c.name===pre})?pre:pots[0].name;
+  var meses=computeBase().rows.map(function(r){return '<option value="'+idxToYm(r.idx)+'"'+(idxToYm(r.idx)===cur?' selected':'')+'>'+esc(labL(r.idx))+'</option>'}).join('');
+  var h='<div class="modal-back" data-retclose></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="rt-title"><div class="modal-h"><h2 id="rt-title">Sacar plata de un ahorro</h2><button class="icon-btn" type="button" data-retclose aria-label="Cerrar">'+ic('x')+'</button></div><div class="modal-b">';
+  h+='<form class="form" id="f-ret"><label class="f wide">Ahorro<select id="rt-cat">'+pots.map(function(c){return '<option'+(c.name===pick?' selected':'')+'>'+esc(c.name)+'</option>'}).join('')+'</select></label>';
+  h+='<label class="f">Mes<select id="rt-mes">'+meses+'</select></label><label class="f">Monto<input id="rt-monto" inputmode="decimal" placeholder="0" autocomplete="off"></label>';
+  h+='<label class="f wide">Motivo <small>(opcional)</small><input id="rt-desc" maxlength="80" placeholder="Ej: vacaciones, arreglo del auto" autocomplete="off"></label>';
+  h+='<div class="wide alert info" id="rt-info"></div><div class="wide note">No cuenta como gasto del mes: solo baja ese ahorro. Si es un gasto que querés ver en tus egresos, cargalo también en Movimientos.</div>';
+  h+='<div class="wide actions end"><button class="btn ghost" type="button" data-retclose>Cancelar</button><button class="btn" type="submit">Registrar retiro</button></div></form></div></div>';
+  el.innerHTML=h;el.hidden=false;retInfo();
+  var f=$('#rt-monto');if(f)f.focus();
+}
+function retSubmit(){
+  var cat=$('#rt-cat').value,mes=$('#rt-mes').value,v=parseAmount($('#rt-monto').value),desc=$('#rt-desc').value.trim().slice(0,80);
+  var c=S.cats.egreso.filter(function(x){return x.name===cat&&x.ahorro})[0];
+  if(!c){toast('Elegí un ahorro');return}
+  if(!(v>0)){toast('Escribí cuánto sacaste (mayor a cero)');return}
+  var disp=ahorroSaldoAt(c,ym(mes),false);
+  if(v>disp+0.005&&!confirm('Estás sacando '+money(v)+' y en «'+cat+'» hay '+money(disp)+' disponible a '+labL(ym(mes))+'. El ahorro quedaría en negativo (puede ser que falte confirmar aportes). ¿Registrarlo igual?'))return;
+  S.retiros.push({id:uid(),cat:cat,mes:mes,monto:Math.round(v*100)/100,desc:desc});
+  persist();retClose();renderAll();
+  toast('Retiro registrado. En «'+cat+'» queda '+money(ahorroSaldoAt(c,ym(mes),false)),'ok');
+}
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t.closest)return;
+  var b;
+  if((b=t.closest('[data-retclose]'))){retClose();return}
+  if((b=t.closest('[data-ret]'))){retOpen(b.getAttribute('data-ret'));return}
+  if((b=t.closest('[data-delret]'))){var id=b.getAttribute('data-delret');armDelete(b,'r',id,function(){S.retiros=S.retiros.filter(function(x){return x.id!==id});persist();renderAll();toast('Retiro borrado')})}
+});
+document.addEventListener('submit',function(e){if(e.target.id==='f-ret'){e.preventDefault();retSubmit()}});
+document.addEventListener('input',function(e){if(e.target.id==='rt-monto')retInfo()});
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.id==='rt-cat'||el.id==='rt-mes'){retInfo();return}
+  var pn=el.getAttribute&&el.getAttribute('data-potini');
+  if(pn){
+    var c=S.cats.egreso.filter(function(x){return x.name===pn})[0],v=el.value.trim()===''?0:parseAmount(el.value);
+    if(!c)return;
+    if(isNaN(v)||v<0){toast('El saldo inicial tiene que ser un número mayor o igual a cero');renderAhorros();return}
+    c.ini=v;persist();renderAhorros();
+  }
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){var m=document.getElementById('modal4');if(m&&!m.hidden)retClose()}});
 
 /* ---------- plan vs real y presupuestos ---------- */
 var openReal={},rv={mode:'mes'};

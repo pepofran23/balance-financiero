@@ -105,7 +105,7 @@ document.addEventListener('click',function(e){
   }
   if((b=t.closest('[data-delcat]'))){
     var pp=b.getAttribute('data-delcat').split('|'),tt=pp[0],ii=+pp[1],c=S.cats[tt][ii];
-    var n=S.items.filter(function(x){return x.tipo===tt&&x.cat===c.name}).length;
+    var n=S.items.filter(function(x){return x.tipo===tt&&x.cat===c.name}).length+(tt==='egreso'?S.retiros.filter(function(x){return x.cat===c.name}).length:0);
     if(n>0){toast('No se puede borrar «'+c.name+'»: tiene '+n+(n===1?' movimiento':' movimientos')+'. Borralos primero.');return}
     armDelete(b,'c',tt+ii,function(){S.cats[tt].splice(ii,1);persist();renderMov()});return;
   }

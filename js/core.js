@@ -81,7 +81,7 @@ function ic(n,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 2
 var STATE_V=4;
 function emptyState(){
   var d=new Date(),ini=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  return {v:STATE_V,config:{inicio:ini,ahorro:0,uso:0,meses:12,sobrante:true},items:[],cats:{ingreso:[],egreso:[]},view:null,conf:{},metas:[],presup:{global:0,cats:{}}};
+  return {v:STATE_V,config:{inicio:ini,ahorro:0,uso:0,meses:12,sobrante:true},items:[],cats:{ingreso:[],egreso:[]},view:null,conf:{},metas:[],presup:{global:0,cats:{}},retiros:[]};
 }
 var S=emptyState();
 function ensureState(){
@@ -102,7 +102,11 @@ function ensureState(){
     S.cats[t]=S.cats[t].map(function(c){return typeof c==='string'?{name:c,fija:false}:c});
     S.items.forEach(function(i){if(i.tipo===t&&!S.cats[t].some(function(c){return c.name===i.cat}))S.cats[t].push({name:i.cat,fija:false})});
   });
-  S.cats.egreso.forEach(function(c){c.ahorro=!!c.ahorro});
+  S.cats.egreso.forEach(function(c){c.ahorro=!!c.ahorro;if(c.ini!==undefined)c.ini=+c.ini||0});
+  /* Retiros de ahorro: {id, cat, mes:'YYYY-MM', monto, desc}. Bajan el saldo de ese ahorro; no cuentan como gasto del mes. */
+  if(!Array.isArray(S.retiros))S.retiros=[];
+  S.retiros=S.retiros.filter(function(t){return t&&/^\d{4}-\d{2}$/.test(t.mes||'')&&t.cat&&+t.monto>0});
+  S.retiros.forEach(function(t){if(!t.id)t.id=uid();t.monto=+t.monto;t.desc=String(t.desc||'')});
   S.metas.forEach(function(m){
     if(!m.id)m.id=uid();
     m.acum=+m.acum||0;m.mensual=+m.mensual||0;m.cat=m.cat||'';
@@ -318,6 +322,9 @@ function mergeInto(inc){
   ['ingreso','egreso'].forEach(function(t){inc.cats[t].forEach(function(c){if(!S.cats[t].some(function(x){return x.name.toLowerCase()===c.name.toLowerCase()}))S.cats[t].push(c)})});
   var mids={};S.metas.forEach(function(m){mids[m.id]=1});
   inc.metas.forEach(function(m){if(!mids[m.id])S.metas.push(m)});
+  var rids={};S.retiros.forEach(function(t){rids[t.id]=1});
+  (inc.retiros||[]).forEach(function(t){if(!rids[t.id]){S.retiros.push(t);rids[t.id]=1}});
+  S.cats.egreso.forEach(function(c){var o=inc.cats.egreso.filter(function(x){return x.name===c.name})[0];if(o&&!(c.ini>0)&&o.ini>0)c.ini=o.ini});
   Object.keys(inc.presup.cats).forEach(function(k){if(!(S.presup.cats[k]>0))S.presup.cats[k]=inc.presup.cats[k]});
   if(!(S.presup.global>0))S.presup.global=inc.presup.global;  ensureState();
   return {added:added,skipped:skipped};

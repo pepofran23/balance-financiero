@@ -415,6 +415,7 @@ function renameCat(el){
   if(list.some(function(c,j){return j!==i&&c.name.toLowerCase()===nn.toLowerCase()})){el.value=old;toast('Ya existe una categoría con ese nombre');return}
   list[i].name=nn;
   S.items.forEach(function(x){if(x.tipo===t&&x.cat===old)x.cat=nn});
+  if(t==='egreso')S.retiros.forEach(function(x){if(x.cat===old)x.cat=nn});
   if(t==='egreso'){if(S.presup.cats[old]!=null){S.presup.cats[nn]=S.presup.cats[old];delete S.presup.cats[old]}S.metas.forEach(function(m){if(m.cat===old)m.cat=nn})}
   persist();renderMov();
 }

@@ -12,7 +12,7 @@ Aplicación web de una sola página para planificar ingresos, egresos, cuotas y 
 | **Gastos fijos** | Calendario de vencimientos (alquiler, servicios, seguros, suscripciones, telefonía…), alertas de vencidos y próximos, y «marcar pagado». |
 | **Balance** | Proyección mes a mes con detalle desplegable y descarga CSV. |
 | **Plan vs real** | Todo es un plan hasta que se confirma con el monto real. Incluye **presupuesto** mensual, límites por categoría, % de ejecución y avisos de exceso. |
-| **Ahorros** | El ahorro es un egreso que va a tu fondo: planificado contra obtenido. |
+| **Ahorros** | Cada categoría de ahorro es un ahorro aparte (dólares, vacaciones…) con su saldo inicial, sus aportes (planificado contra obtenido) y sus **retiros**: «Sacar plata de un ahorro» registra cuánto sacaste, en qué mes y para qué, y muestra lo que queda en ese ahorro. Un retiro baja el fondo y el avance de la meta vinculada, pero **no cuenta como gasto del mes**. El «disponible hoy» cuenta el saldo inicial más los aportes confirmados, menos los retiros hasta hoy. |
 | **Metas** | Objetivo, acumulado, aportes, ritmo mensual, fecha estimada, % de avance y gráfico de evolución. Pueden vincularse a una categoría de ahorro. |
 | **Informes** | Ingresos y egresos por mes, evolución del ahorro, egresos por categoría, comparación entre dos meses, deudas y **exportación a CSV y Excel**. |
 | **Ajustes y datos** | Parámetros de cálculo, copias de seguridad, importación/exportación, traer datos desde Google Sheets. |
