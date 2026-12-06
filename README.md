@@ -13,6 +13,7 @@ Aplicación web de una sola página para planificar ingresos, egresos, cuotas y 
 | **Balance** | Proyección mes a mes con detalle desplegable y descarga CSV. |
 | **Plan vs real** | Todo es un plan hasta que se confirma con el monto real. Incluye **presupuesto** mensual, límites por categoría, % de ejecución y avisos de exceso. |
 | **Ahorros** | Cada categoría de ahorro es un ahorro aparte (dólares, vacaciones…) con su saldo inicial, sus aportes (planificado contra obtenido) y sus **retiros**: «Sacar plata de un ahorro» registra cuánto sacaste, en qué mes y para qué, y muestra lo que queda en ese ahorro. Un retiro baja el fondo y el avance de la meta vinculada, pero **no cuenta como gasto del mes**. El «disponible hoy» cuenta el saldo inicial más los aportes confirmados, menos los retiros hasta hoy. |
+| **Colchón** | Calculadora de **colchón de emergencia**. Elegís cuántos meses de gastos esenciales querés cubrir (3 a 6 con ingresos estables, 6 a 12 con variables) y qué gastos cuentan como esenciales (por defecto los fijos y las cuotas a Macro, Bancor, Mercado Pago y Préstamos; los ahorros nunca cuentan), tomando el promedio de los últimos 3 meses reales, de los próximos 3 o de los próximos 12 planificados, más un monto extra opcional. Compara la meta con lo que tenés hoy en los ahorros que marques (saldo inicial más aportes confirmados, menos retiros) y muestra cuántos meses cubrís, cuánto te falta, **en qué mes llegás** con lo que ya planificás ahorrar (o con el aporte que escribas) y **cuánto tenés que guardar por mes** para lograrlo en el plazo elegido. Incluye una tabla para comparar 3, 6, 9 y 12 meses. Las elecciones se guardan con la cuenta. |
 | **Metas** | Objetivo, acumulado, aportes, ritmo mensual, fecha estimada, % de avance y gráfico de evolución. Pueden vincularse a una categoría de ahorro. |
 | **Informes** | Ingresos y egresos por mes, evolución del ahorro, egresos por categoría, comparación entre dos meses, deudas y **exportación a CSV y Excel**. |
 | **Ajustes y datos** | Parámetros de cálculo, copias de seguridad, importación/exportación, traer datos desde Google Sheets. |
@@ -66,7 +67,7 @@ Sirve para usar la misma cuenta en la computadora y en el celular. Usa un proyec
 index.html          estructura de la página
 css/styles.css      diseño (variables de color, tarjetas, responsive, modo oscuro automático)
 js/core.js          utilidades, iconos, estado y migración, cuentas cifradas, copias
-js/engine.js        motor de cálculo (sin DOM): meses, cuotas, vencimientos, presupuesto, metas
+js/engine.js        motor de cálculo (sin DOM): meses, cuotas, vencimientos, presupuesto, ahorros, colchón, metas
 js/charts.js        gráficos SVG propios
 js/views-a.js       inicio y movimientos (con el formulario)
 js/views-b.js       cuotas y gastos fijos
@@ -74,6 +75,7 @@ js/views-c.js       balance, ahorros, plan vs real y metas
 js/views-d.js       informes, exportación y ajustes
 js/resumenes.js     lectura de resúmenes de tarjeta en PDF (extracción, interpretación, propuesta)
 js/resumenes-ui.js  pantalla para revisar y cargar los resúmenes
+js/colchon.js       pantalla del colchón de emergencia (el cálculo está en engine.js)
 js/sync.js          sincronización cifrada entre dispositivos (Supabase)
 js/app.js           navegación y eventos
 vendor/pdfjs/       pdf.js 3.11.174 (lector de PDF, solo se carga al usarlo)

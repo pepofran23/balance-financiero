@@ -238,6 +238,77 @@ function ahorroPots(){
   return {pots:pots,sinAsignar:sin,hoyTotal:hoyTot+sin,proyTotal:proyTot+sin,retTotal:retTot,end:end};
 }
 
+/* ---------- colchón de emergencia ---------- */
+/* Cuántos meses de gastos esenciales querés tener guardados, contra lo que tenés hoy en los ahorros que elegís. */
+var CO_BASES={
+  real3:{label:'Lo que gasté los últimos 3 meses (real)',from:-2,to:0,real:true},
+  plan3:{label:'Lo que tengo planificado este mes y los 2 siguientes',from:0,to:2,real:false},
+  plan12:{label:'Lo que tengo planificado en los próximos 12 meses',from:0,to:11,real:false}
+};
+function colchonNorm(o){
+  o=o&&typeof o==='object'?o:{};
+  var m=parseInt(o.meses,10),pz=parseInt(o.plazo,10);
+  return {
+    meses:m>=1&&m<=24?m:6,
+    base:CO_BASES[o.base]?o.base:'plan3',
+    cats:Array.isArray(o.cats)?o.cats.map(String):null,
+    pots:Array.isArray(o.pots)?o.pots.map(String):null,
+    sinAsignar:o.sinAsignar!==false,
+    extra:+o.extra>0?+o.extra:0,
+    aporte:+o.aporte>0?+o.aporte:0,
+    plazo:pz>=1&&pz<=120?pz:12,
+    ingreso:o.ingreso==='variable'?'variable':'estable'
+  };
+}
+/* Categorías de egreso (sin ahorros) que se proponen como esenciales: las fijas y las de pago en cuotas a entidades; si no hay, todas. */
+function colchonCatsDef(){
+  var all=S.cats.egreso.filter(function(c){return !c.ahorro}),def=all.filter(function(c){return c.fija||entCanon(c.name)});
+  return (def.length?def:all).map(function(c){return c.name});
+}
+/* Gasto esencial por mes: promedio de las categorías elegidas en el período de la base, más un extra fijo. */
+function colchonGastos(cfg){
+  cfg=colchonNorm(cfg||S.colchon);
+  var B=computeBase(),rg=modelRange(),b=CO_BASES[cfg.base];
+  var from=Math.max(rg[0],NOW+b.from),to=Math.min(rg[1],NOW+b.to);
+  if(to<from){from=to=clampIdx(NOW)}
+  var n=to-from+1,names=S.cats.egreso.filter(function(c){return !c.ahorro}).map(function(c){return c.name});
+  var sel=cfg.cats?names.filter(function(x){return cfg.cats.indexOf(x)>-1}):colchonCatsDef(),sums={};
+  names.forEach(function(x){sums[x]=0});
+  B.rows.forEach(function(r){
+    if(r.idx<from||r.idx>to)return;
+    var src=b.real?r.byCatR:r.byCat;
+    names.forEach(function(x){sums[x]+=src[x]||0});
+  });
+  var cats=names.map(function(x){return {name:x,monto:sums[x]/n,on:sel.indexOf(x)>-1}});
+  var sub=cats.reduce(function(s,c){return s+(c.on?c.monto:0)},0);
+  return {from:from,to:to,n:n,cats:cats,sub:sub,extra:cfg.extra,total:sub+cfg.extra};
+}
+function colchon(cfg){
+  cfg=colchonNorm(cfg||S.colchon);
+  var g=colchonGastos(cfg),P=ahorroPots(),mensual=g.total,meta=mensual*cfg.meses;
+  var pots=P.pots.map(function(p){return {name:p.name,hoy:p.hoy,on:cfg.pots?cfg.pots.indexOf(p.name)>-1:true}});
+  var sinOn=cfg.sinAsignar&&P.sinAsignar>0.5,sin=P.sinAsignar>0.5?P.sinAsignar:0;
+  var have=Math.max(0,pots.reduce(function(s,p){return s+(p.on?p.hoy:0)},0)+(sinOn?sin:0));
+  /* Aporte que ya tenés planificado a esos ahorros, por mes, en los próximos 12 meses. */
+  var on={};pots.forEach(function(p){if(p.on)on[p.name]=1});
+  var rg=modelRange(),aEnd=Math.min(rg[1],NOW+12),aN=Math.max(0,aEnd-NOW),plan=0;
+  computeBase().rows.forEach(function(r){
+    if(r.idx<=NOW||r.idx>aEnd)return;
+    r.egr.forEach(function(x){if(on[x.it.cat])plan+=x.monto});
+  });
+  var aporteAuto=aN>0?plan/aN:0,aporte=cfg.aporte>0?cfg.aporte:aporteAuto;
+  var cubre=mensual>0?have/mensual:null,falta=Math.max(0,meta-have);
+  var llegaEn=falta<=0.5?0:(aporte>0?Math.ceil(falta/aporte):null);
+  var estado=mensual<=0?'sin-datos':(cubre<1?'sin':(cubre<cfg.meses/2?'inicio':(cubre<cfg.meses?'camino':'listo')));
+  var escen=[3,6,9,12].map(function(m){
+    var mt=mensual*m,f=Math.max(0,mt-have);
+    return {meses:m,meta:mt,falta:f,mensual:f/cfg.plazo,ok:f<=0.5};
+  });
+  return {cfg:cfg,g:g,mensual:mensual,meta:meta,pots:pots,sinAsignar:sin,sinOn:sinOn,have:have,cubre:cubre,falta:falta,pct:meta>0?Math.min(1,have/meta):0,
+    aporteAuto:aporteAuto,aporte:aporte,aporteManual:cfg.aporte>0,llegaEn:llegaEn,llegaIdx:llegaEn==null?null:NOW+llegaEn,
+    necesario:falta/cfg.plazo,estado:estado,esc:escen};
+}
+
 /* ---------- metas de ahorro ---------- */
 /* Aportes de una meta por mes: los cargados a mano más lo confirmado en la categoría de ahorro vinculada, menos lo retirado de ese ahorro. */
 function goalDeposits(m){

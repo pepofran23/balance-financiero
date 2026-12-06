@@ -3,11 +3,11 @@
 
 var TABS=[
   ['dashboard','Inicio','grid'],['movimientos','Movimientos','list'],['cuotas','Cuotas','card'],['fijos','Gastos fijos','calendar'],
-  ['balance','Balance','scale'],['real','Plan vs real','trend'],['ahorros','Ahorros','coins'],['metas','Metas','target'],
+  ['balance','Balance','scale'],['real','Plan vs real','trend'],['ahorros','Ahorros','coins'],['colchon','Colchón','shield'],['metas','Metas','target'],
   ['informes','Informes','pie'],['datos','Ajustes y datos','sliders']
 ];
 var BOTTOM=['dashboard','movimientos','cuotas','real'];
-var RENDER={dashboard:renderDashboard,movimientos:renderMov,cuotas:renderCuotas,fijos:renderFijos,balance:renderBalance,real:renderReal,ahorros:renderAhorros,metas:renderMetas,informes:renderInformes,datos:renderDatos};
+var RENDER={dashboard:renderDashboard,movimientos:renderMov,cuotas:renderCuotas,fijos:renderFijos,balance:renderBalance,real:renderReal,ahorros:renderAhorros,colchon:renderColchon,metas:renderMetas,informes:renderInformes,datos:renderDatos};
 function currentTab(){var h=(location.hash||'').slice(1);return RENDER[h]?h:'dashboard'}
 function buildNav(){
   $$('[data-ic]').forEach(function(e){e.innerHTML=ic(e.getAttribute('data-ic'))});

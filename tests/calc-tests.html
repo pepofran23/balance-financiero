@@ -399,6 +399,71 @@ t('ahorros: combinar datos agrega los retiros que faltan sin duplicar',function(
   mergeInto(normalizeIncoming(inc));is(S.retiros.length,3);mergeInto(normalizeIncoming(inc));is(S.retiros.length,3);
 });
 
+/* colchón de emergencia */
+function coSetup(){
+  fresh(idxToYm(NOW-2));S.config.ahorro=1000;S.cats.egreso.push({name:'Macro',fija:false,ahorro:false});
+  item({tipo:'egreso',cat:'Alquiler',desc:'alquiler',inicio:idxToYm(NOW-2),monto:1000,cuotas:0});
+  item({tipo:'egreso',cat:'Macro',desc:'cuota',inicio:idxToYm(NOW),monto:300,cuotas:2});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'varios',inicio:idxToYm(NOW-2),monto:500,cuotas:0});
+  var a=item({tipo:'egreso',cat:'Ahorro',desc:'aporte',inicio:idxToYm(NOW-2),monto:200,cuotas:0});
+  S.conf[a.id+'|'+idxToYm(NOW-2)]={m:200};S.conf[a.id+'|'+idxToYm(NOW-1)]={m:200};
+  S.colchon=colchonNorm(null);invalidate();
+}
+t('colchón: datos inválidos vuelven a valores razonables',function(){
+  var c=colchonNorm({meses:99,base:'x',plazo:0,extra:-5,aporte:'abc',cats:'no',ingreso:'rara'});
+  is(c.meses,6);is(c.base,'plan3');is(c.plazo,12);is(c.extra,0);is(c.aporte,0);is(c.cats,null);is(c.pots,null);is(c.sinAsignar,true);is(c.ingreso,'estable');
+  is(colchonNorm({meses:'9',cats:['A'],sinAsignar:false}).meses,9);is(colchonNorm({cats:['A']}).cats[0],'A');
+});
+t('colchón: por defecto cuentan las categorías fijas y las de entidades (no ahorro ni el resto)',function(){
+  coSetup();var g=colchonGastos();
+  is(g.cats.filter(function(c){return c.on}).map(function(c){return c.name}).sort().join(),'Alquiler,Macro');
+  is(g.cats.some(function(c){return c.name==='Ahorro'}),false,'los ahorros no son gasto');
+});
+t('colchón: gasto esencial = promedio de este mes y los 2 siguientes',function(){
+  coSetup();var g=colchonGastos();is(g.n,3);eq(g.sub,(3000+600)/3);eq(g.total,1200);
+});
+t('colchón: base real usa lo confirmado de los últimos 3 meses',function(){
+  coSetup();var al=S.items.filter(function(i){return i.cat==='Alquiler'})[0];S.conf[al.id+'|'+idxToYm(NOW-1)]={m:1200};invalidate();
+  S.colchon=colchonNorm({base:'real3'});var g=colchonGastos();eq(g.total,(1000+1200+1000+300)/3);
+});
+t('colchón: elegir categorías y sumar un extra cambia el gasto mensual',function(){
+  coSetup();S.colchon=colchonNorm({cats:['Alquiler','Tarjeta'],extra:300});
+  eq(colchonGastos().total,1000+500+300);
+});
+t('colchón: meta, lo que tenés hoy, meses cubiertos y lo que falta',function(){
+  coSetup();var R=colchon();
+  eq(R.mensual,1200);eq(R.meta,7200);eq(R.have,400+1000,'ahorro confirmado + ahorro sin asignar');
+  eq(R.cubre,1400/1200);eq(R.falta,5800);is(R.estado,'inicio');eq(R.pct,1400/7200);
+});
+t('colchón: elegir qué ahorros cuentan',function(){
+  coSetup();S.colchon=colchonNorm({sinAsignar:false});eq(colchon().have,400);
+  S.colchon=colchonNorm({pots:[]});eq(colchon().have,1000);
+  S.colchon=colchonNorm({pots:[],sinAsignar:false});eq(colchon().have,0);
+});
+t('colchón: un retiro baja lo que tenés',function(){
+  coSetup();S.retiros.push({id:'r1',cat:'Ahorro',mes:idxToYm(NOW),monto:100,desc:''});invalidate();eq(colchon().have,1300);
+});
+t('colchón: cuánto tarda y cuánto hay que guardar por mes',function(){
+  coSetup();var R=colchon();
+  eq(R.aporteAuto,200,'usa los aportes planificados');is(R.llegaEn,Math.ceil(5800/200));is(R.llegaIdx,NOW+29);
+  eq(R.necesario,5800/12);
+  S.colchon=colchonNorm({aporte:500,plazo:6});R=colchon();is(R.llegaEn,12);eq(R.necesario,5800/6);is(R.aporteManual,true);
+});
+t('colchón: sin aporte no hay fecha; con colchón completo ya llegó',function(){
+  coSetup();S.items=S.items.filter(function(i){return i.cat!=='Ahorro'});invalidate();is(colchon().llegaEn,null);
+  S.config.ahorro=20000;invalidate();var R=colchon();is(R.estado,'listo');is(R.llegaEn,0);eq(R.falta,0);eq(R.pct,1);
+});
+t('colchón: sin gastos esenciales no se puede calcular',function(){
+  fresh();S.colchon=colchonNorm(null);var R=colchon();is(R.estado,'sin-datos');is(R.cubre,null);eq(R.meta,0);
+});
+t('colchón: comparar 3, 6, 9 y 12 meses',function(){
+  coSetup();var R=colchon();is(R.esc.length,4);eq(R.esc[0].meta,3600);eq(R.esc[3].meta,14400);eq(R.esc[3].falta,14400-1400);eq(R.esc[0].falta,2200);
+  S.config.ahorro=3200;invalidate();R=colchon();eq(R.have,3600);is(R.esc[0].ok,true);is(R.esc[1].ok,false);
+});
+t('colchón: ensureState normaliza lo guardado',function(){
+  coSetup();S.colchon={meses:50,pots:['Ahorro']};ensureState();is(S.colchon.meses,6);is(S.colchon.pots[0],'Ahorro');is(S.colchon.base,'plan3');
+});
+
 /* sincronización: partes que no necesitan red */
 t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
   is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);

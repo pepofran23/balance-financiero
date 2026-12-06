@@ -247,6 +247,14 @@ details.plan summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(-
 #modal3 .modal-back{z-index:80}#modal3 .modal{z-index:81}
 #modal4 .modal-back{z-index:90}#modal4 .modal{z-index:91}
 .card.pot .dl .cin{width:130px}
+#v-colchon .dl{align-items:center;padding:7px 0}
+#v-colchon .dl .cin{width:130px}
+#v-colchon .dl select{max-width:55%}
+#v-colchon .dl>span:first-child{min-width:0}
+#v-colchon .chkrow{cursor:pointer}
+#v-colchon .chkrow input{margin-right:6px;accent-color:var(--accent)}
+#v-colchon .card p.note{margin:10px 0 0}
+#v-colchon .actions{margin-top:10px}
 .card.pot .bigline.neg,.card.pot b.neg{color:var(--neg)}
 .modal.wide2{width:min(1040px,calc(100vw - 24px))}
 .drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 16px;border:2px dashed var(--line);border-radius:14px;background:var(--soft);color:var(--ink);cursor:pointer;margin-top:12px;transition:border-color .15s,background .15s}

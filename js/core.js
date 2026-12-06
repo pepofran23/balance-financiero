@@ -107,6 +107,7 @@ function ensureState(){
   if(!Array.isArray(S.retiros))S.retiros=[];
   S.retiros=S.retiros.filter(function(t){return t&&/^\d{4}-\d{2}$/.test(t.mes||'')&&t.cat&&+t.monto>0});
   S.retiros.forEach(function(t){if(!t.id)t.id=uid();t.monto=+t.monto;t.desc=String(t.desc||'')});
+  S.colchon=colchonNorm(S.colchon);
   S.metas.forEach(function(m){
     if(!m.id)m.id=uid();
     m.acum=+m.acum||0;m.mensual=+m.mensual||0;m.cat=m.cat||'';
