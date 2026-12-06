@@ -252,8 +252,6 @@ function colchonNorm(o){
     meses:m>=1&&m<=24?m:6,
     base:CO_BASES[o.base]?o.base:'plan3',
     cats:Array.isArray(o.cats)?o.cats.map(String):null,
-    pots:Array.isArray(o.pots)?o.pots.map(String):null,
-    sinAsignar:o.sinAsignar!==false,
     extra:+o.extra>0?+o.extra:0,
     aporte:+o.aporte>0?+o.aporte:0,
     plazo:pz>=1&&pz<=120?pz:12,
@@ -283,18 +281,28 @@ function colchonGastos(cfg){
   var sub=cats.reduce(function(s,c){return s+(c.on?c.monto:0)},0);
   return {from:from,to:to,n:n,cats:cats,sub:sub,extra:cfg.extra,total:sub+cfg.extra};
 }
+/* El colchón se arma solo con una categoría de ahorro propia («Colchón de emergencia»): los demás ahorros no cuentan. */
+var COLCHON_CAT='Colchón de emergencia';
+function colchonEsNombre(name){var k=sinAcentos(name).replace(/ /g,'');return k==='colchondeemergencia'||k==='colchon'||k==='fondodeemergencia'}
+function colchonCat(){return S.cats.egreso.filter(function(c){return c.ahorro&&colchonEsNombre(c.name)})[0]||null}
+/* Crea la categoría de ahorro del colchón (o, si existe una con ese nombre que no era de ahorro, la pasa a ahorro). */
+function colchonCrearCat(){
+  var c=colchonCat();if(c)return c;
+  c=S.cats.egreso.filter(function(x){return colchonEsNombre(x.name)})[0];
+  if(c)c.ahorro=true;else{c={name:COLCHON_CAT,fija:false,ahorro:true,ini:0};S.cats.egreso.push(c)}
+  invalidate();return c;
+}
 function colchon(cfg){
   cfg=colchonNorm(cfg||S.colchon);
-  var g=colchonGastos(cfg),P=ahorroPots(),mensual=g.total,meta=mensual*cfg.meses;
-  var pots=P.pots.map(function(p){return {name:p.name,hoy:p.hoy,on:cfg.pots?cfg.pots.indexOf(p.name)>-1:true}});
-  var sinOn=cfg.sinAsignar&&P.sinAsignar>0.5,sin=P.sinAsignar>0.5?P.sinAsignar:0;
-  var have=Math.max(0,pots.reduce(function(s,p){return s+(p.on?p.hoy:0)},0)+(sinOn?sin:0));
-  /* Aporte que ya tenés planificado a esos ahorros, por mes, en los próximos 12 meses. */
-  var on={};pots.forEach(function(p){if(p.on)on[p.name]=1});
+  var g=colchonGastos(cfg),mensual=g.total,meta=mensual*cfg.meses;
+  var cat=colchonCat(),pot=null;
+  if(cat)ahorroPots().pots.forEach(function(p){if(p.cat===cat)pot=p});
+  var have=Math.max(0,pot?pot.hoy:0);
+  /* Aporte que ya tenés planificado al colchón, por mes, en los próximos 12 meses. */
   var rg=modelRange(),aEnd=Math.min(rg[1],NOW+12),aN=Math.max(0,aEnd-NOW),plan=0;
-  computeBase().rows.forEach(function(r){
+  if(cat)computeBase().rows.forEach(function(r){
     if(r.idx<=NOW||r.idx>aEnd)return;
-    r.egr.forEach(function(x){if(on[x.it.cat])plan+=x.monto});
+    r.egr.forEach(function(x){if(x.it.cat===cat.name)plan+=x.monto});
   });
   var aporteAuto=aN>0?plan/aN:0,aporte=cfg.aporte>0?cfg.aporte:aporteAuto;
   var cubre=mensual>0?have/mensual:null,falta=Math.max(0,meta-have);
@@ -304,7 +312,7 @@ function colchon(cfg){
     var mt=mensual*m,f=Math.max(0,mt-have);
     return {meses:m,meta:mt,falta:f,mensual:f/cfg.plazo,ok:f<=0.5};
   });
-  return {cfg:cfg,g:g,mensual:mensual,meta:meta,pots:pots,sinAsignar:sin,sinOn:sinOn,have:have,cubre:cubre,falta:falta,pct:meta>0?Math.min(1,have/meta):0,
+  return {cfg:cfg,g:g,mensual:mensual,meta:meta,cat:cat,pot:pot,have:have,cubre:cubre,falta:falta,pct:meta>0?Math.min(1,have/meta):0,
     aporteAuto:aporteAuto,aporte:aporte,aporteManual:cfg.aporte>0,llegaEn:llegaEn,llegaIdx:llegaEn==null?null:NOW+llegaEn,
     necesario:falta/cfg.plazo,estado:estado,esc:escen};
 }

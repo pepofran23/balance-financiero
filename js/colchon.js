@@ -30,7 +30,7 @@ function renderColchon(){
   h+='<div class="tiles">';
   h+=kpi('wallet','Gasto esencial por mes',money(R.mensual),R.g.n>1?'Promedio de '+R.g.n+' meses':'Del mes de '+esc(labL(R.g.from)),'');
   h+=kpi('shield','Tu colchón ideal',money(R.meta),coMeses(cfg.meses)+' de gastos esenciales','acc','acc');
-  h+=kpi('coins','Tenés hoy',money(R.have),'En los ahorros que marcaste abajo','pos','pos');
+  h+=kpi('coins','Tenés hoy',money(R.have),R.cat?'En «'+esc(R.cat.name)+'»':'Todavía no hay categoría de colchón','pos','pos');
   h+=kpi(R.falta>0.5?'clock':'check',R.falta>0.5?'Te falta':'Cubierto',R.falta>0.5?money(R.falta):'100%',R.cubre==null?'Sin gastos para comparar':'Hoy cubrís '+coMeses(R.cubre),R.falta>0.5?'neg':'pos');
   h+='</div>';
 
@@ -65,17 +65,20 @@ function renderColchon(){
   h+='<div class="actions start"><button class="btn ghost sm" type="button" data-co-reset="cats">Usar los sugeridos (gastos fijos y cuotas)</button></div>';
   h+='</div>';
 
-  /* qué ahorros */
-  h+='<div class="card"><div class="card-h"><h3>Qué ahorros forman el colchón</h3></div>';
-  if(!R.pots.length&&!R.sinAsignar)h+=emptyBox('coins','No tenés ahorros cargados','Marcá una categoría de egreso como «ahorro» en Movimientos → Categorías, o poné tu ahorro actual en Ajustes y datos.');
-  else{
-    R.pots.forEach(function(p){
-      h+='<label class="dl chkrow"><span><input type="checkbox" data-copot="'+esc(p.name)+'"'+(p.on?' checked':'')+'> '+esc(p.name)+'</span><b'+(p.hoy<0?' class="neg"':'')+'>'+money(p.hoy)+'</b></label>';
-    });
-    if(R.sinAsignar>0.5)h+='<label class="dl chkrow"><span><input type="checkbox" data-cosin'+(cfg.sinAsignar?' checked':'')+'> Ahorro sin asignar <small>de tu ahorro inicial en Ajustes</small></span><b>'+money(R.sinAsignar)+'</b></label>';
-    h+='<div class="dl"><span><b>Suma que cuenta para el colchón</b></span><b>'+money(R.have)+'</b></div>';
+  /* el ahorro del colchón: solo su categoría */
+  h+='<div class="card"><div class="card-h"><h3>Tu ahorro para el colchón</h3></div>';
+  if(!R.cat){
+    h+=emptyBox('shield','Todavía no tenés la categoría «'+COLCHON_CAT+'»','El colchón cuenta <b>solo</b> lo que ahorrás en esa categoría; tus otros ahorros no se suman. Creala y cargá ahí tus aportes.','<button class="btn" type="button" data-co-crear>'+ic('plus')+'Crear categoría «'+COLCHON_CAT+'»</button>');
+  }else{
+    var p=R.pot;
+    h+='<div class="dl"><span>Categoría <small>solo se cuenta esta</small></span><b>'+esc(R.cat.name)+'</b></div>';
+    h+='<div class="dl"><span>Saldo inicial <small>lo que ya tenés guardado para emergencias</small></span><input class="cin" inputmode="decimal" data-co="ini" aria-label="Saldo inicial del colchón" value="'+esc(fmtIn(p.ini))+'"></div>';
+    h+='<div class="dl"><span>+ Aportes confirmados</span><b>'+money(p.aport)+'</b></div>';
+    h+='<div class="dl"><span>− Retirado hasta hoy</span><b'+(p.retHoy>0?' class="neg"':'')+'>'+money(p.retHoy)+'</b></div>';
+    h+='<div class="dl"><span><b>= Tenés hoy</b></span><b>'+money(p.hoy)+'</b></div>';
+    h+='<div class="actions start"><button class="btn ghost sm" type="button" data-addcat="egreso|'+esc(R.cat.name)+'">+ Planificar aporte</button><button class="btn ghost sm" type="button" data-ret="'+esc(R.cat.name)+'">'+ic('download')+'Sacar plata</button></div>';
   }
-  h+='<p class="note">Elegí solo la plata que usarías en una emergencia y que está disponible rápido. Si tenés ahorros en dólares, sumalos acá en pesos. Lo que sacás de un ahorro (Retiros) ya está descontado.</p></div>';
+  h+='<p class="note">Tus otros ahorros (dólares, vacaciones…) y el ahorro sin asignar <b>no</b> forman parte del colchón. Cargá los aportes en la categoría «'+COLCHON_CAT+'» y confirmalos mes a mes en Ahorros.</p></div>';
 
   /* cómo llegar */
   h+='<div class="card"><div class="card-h"><h3>Cómo llegar</h3></div>';
@@ -106,6 +109,12 @@ document.addEventListener('change',function(e){
   if(k){
     if(k==='meses'||k==='plazo'){coSet(k==='meses'?{meses:parseInt(el.value,10)}:{plazo:parseInt(el.value,10)});return}
     if(k==='base'||k==='ingreso'){var p={};p[k]=el.value;coSet(p);return}
+    if(k==='ini'){
+      var cc=colchonCat();v=el.value.trim()===''?0:parseAmount(el.value);
+      if(!cc)return;
+      if(isNaN(v)||v<0){toast('El saldo inicial tiene que ser un número mayor o igual a cero');renderColchon();return}
+      cc.ini=v;invalidate();persist();renderColchon();return;
+    }
     if(k==='extra'||k==='aporte'){
       v=el.value.trim()===''?0:parseAmount(el.value);
       if(isNaN(v)||v<0){toast('Escribí un número mayor o igual a cero');renderColchon();return}
@@ -118,17 +127,11 @@ document.addEventListener('change',function(e){
     if(el.checked)set.push(cn);
     coSet({cats:set});return;
   }
-  var pn=el.getAttribute('data-copot');
-  if(pn!==null){
-    var all=S.cats.egreso.filter(function(c){return c.ahorro}).map(function(c){return c.name}),cp=S.colchon.pots||all,sp=cp.filter(function(x){return x!==pn});
-    if(el.checked)sp.push(pn);
-    coSet({pots:sp});return;
-  }
-  if(el.hasAttribute('data-cosin'))coSet({sinAsignar:el.checked});
 });
 document.addEventListener('click',function(e){
   var t=e.target;if(!t.closest)return;
   var b;
+  if((b=t.closest('[data-co-crear]'))){colchonCrearCat();persist();renderColchon();toast('Categoría «'+COLCHON_CAT+'» creada. Cargá tus aportes con «Planificar aporte».','ok');return}
   if((b=t.closest('[data-co-reset]'))){coSet(b.getAttribute('data-co-reset')==='cats'?{cats:null}:{aporte:0});return}
   if((b=t.closest('[data-co-meses]'))){coSet({meses:parseInt(b.getAttribute('data-co-meses'),10)})}
 });
