@@ -5,10 +5,14 @@ var cc={open:false,busy:false,err:'',docs:[],catDef:'',catCargo:''};
 var CC_PAGO='Tarjeta de crédito';
 
 function ccCatsGasto(){return S.cats.egreso.filter(function(c){return !c.ahorro}).map(function(c){return c.name})}
-function ccDefaultCat(){var t=S.cats.egreso.filter(function(c){return !c.ahorro&&/tarjeta/i.test(c.name)})[0];return t?t.name:'Tarjeta'}
+/* Categoría de un resumen: cada banco tiene la suya (Macro, Bancor…). Se puede cambiar por resumen; cc.catDef/catCargo
+   solo sirven para forzar una categoría común. */
+function ccCatOf(d,kind){
+  var forced=kind==='cargo'?cc.catCargo:cc.catDef;
+  return String(forced||d.cat||d.tarjeta||(d.R&&d.R.banco)||'Tarjeta').trim().slice(0,40);
+}
 function openResumenes(){
-  cc={open:true,busy:false,err:'',docs:[],catDef:ccDefaultCat(),catCargo:''};
-  cc.catCargo=cc.catDef;
+  cc={open:true,busy:false,err:'',docs:[],catDef:'',catCargo:''};
   renderResumenes();
 }
 function closeResumenes(){
@@ -52,16 +56,16 @@ function ccDupInfo(r,tarjeta){
     if(it.tipo!=='egreso')return;
     if(ccSig(it,it.tarjeta)===key)exact.push(it.id);
     /* «parecido» solo para cuotas: un pago único repetido (una suscripción, por ejemplo) es normal que se repita mes a mes */
-    else if(r.cuotas>1&&Math.round(it.monto*100)===cents&&it.cuotas===r.cuotas&&Math.abs(ym(it.inicio)-ym(r.inicio))<=1&&(it.tarjeta||it.pago===CC_PAGO||/tarjeta/i.test(it.cat)))par.push(it.id);
+    else if(r.cuotas>1&&Math.round(it.monto*100)===cents&&it.cuotas===r.cuotas&&Math.abs(ym(it.inicio)-ym(r.inicio))<=1&&(it.tarjeta||it.pago===CC_PAGO||/tarjeta/i.test(it.cat)||entidadDe(it)))par.push(it.id);
   });
   return {dup:exact.length?'igual':(par.length?'parecido':''),exact:exact,par:par};
 }
 function ccDup(r,tarjeta){return ccDupInfo(r,tarjeta).dup}
 function ccRows(d){
-  var rows=buildRows(d.R,{mes:d.mes,modo:d.modo,tarjeta:d.tarjeta,catDef:cc.catDef,catCargo:cc.catCargo}),first=modelRange()[0];
+  var rows=buildRows(d.R,{mes:d.mes,modo:d.modo,tarjeta:d.tarjeta,catDef:ccCatOf(d,'compra'),catCargo:ccCatOf(d,'cargo')}),first=modelRange()[0];
   rows.forEach(function(r){
     var k=ccKey(r);r.key=k;
-    r.cat=r.kind==='cargo'?cc.catCargo:cc.catDef;
+    r.cat=ccCatOf(d,r.kind==='cargo'?'cargo':'compra');
     r.info=ccDupInfo(r,d.tarjeta);r.dup=r.info.dup;
     r.fuera=ym(r.inicio)+r.cuotas-1<first;
     r.on=d.sel.hasOwnProperty(k)?d.sel[k]:(!r.dup&&!r.fuera);
@@ -77,7 +81,7 @@ function ccPlanned(d,rows){
     if(it.tipo!=='egreso'||isAh(it.cat)||skip[it.id])return;
     var a=amountAt(it,P);if(!a)return;
     if(S.conf[it.id+'|'+ymP])return; // ya confirmado con el monto real: no se toca
-    var strong=!!it.tarjeta&&normTxt(it.tarjeta)===tj,weak=!it.tarjeta&&(it.pago===CC_PAGO||it.cat===cc.catDef||it.cat===cc.catCargo);
+    var strong=!!it.tarjeta&&normTxt(it.tarjeta)===tj,weak=!it.tarjeta&&(it.pago===CC_PAGO||it.cat===ccCatOf(d,'compra')||it.cat===ccCatOf(d,'cargo'));
     if(!strong&&!whole[it.id]&&!weak)return;
     var w=!!whole[it.id]&&!ccHasConf(it);
     out.push({id:it.id,it:it,monto:a.monto,whole:w,how:w?'serie':(it.cuotas===1?'borra':'mes'),on:d.rm.hasOwnProperty(it.id)?d.rm[it.id]:true,P:P});
@@ -129,6 +133,7 @@ function ccDocHtml(d,di){
   if(R.checks.cuotas)h+='<span class="pill '+(R.checks.cuotas.ok?'pos':'warn')+'">'+(R.checks.cuotas.ok?'Las cuotas que siguen coinciden con «Cuotas a vencer» ('+money2(R.checks.cuotas.resumen)+')':'Las cuotas que siguen dan '+money2(R.checks.cuotas.esperado)+' y el resumen anuncia '+money2(R.checks.cuotas.resumen))+'</span>';
   h+='</div>';
   h+='<div class="fl-row mt"><label class="f sm">Tarjeta<input data-ccf="'+di+'|tarjeta" list="dl-cards2" value="'+esc(d.tarjeta)+'" maxlength="30"></label>';
+  h+='<label class="f sm">Categoría<input data-ccf="'+di+'|cat" list="dl-cats2" value="'+esc(ccCatOf(d,'compra'))+'" maxlength="40"></label>';
   h+='<label class="f sm">Se cobra en<select data-ccf="'+di+'|mes"><option value="vto"'+(d.mes==='vto'?' selected':'')+'>Vencimiento · '+esc(labL(payIdxOf(R,'vto')))+'</option>'+(R.cierre?'<option value="cierre"'+(d.mes==='cierre'?' selected':'')+'>Cierre · '+esc(labL(payIdxOf(R,'cierre')))+'</option>':'')+'</select></label>';
   h+='<div class="f sm"><span>Cómo cargarlo</span><div class="seg" role="group" aria-label="Cómo cargarlo"><button type="button" data-ccmodo="'+di+'|detalle" aria-pressed="'+(d.modo==='detalle')+'">Cuota por cuota</button><button type="button" data-ccmodo="'+di+'|total" aria-pressed="'+(d.modo==='total')+'">Un solo egreso</button></div></div></div>';
   h+='<div class="scroll flat mt"><table class="lst cc-tbl"><thead><tr><th></th><th>Detalle</th><th class="r">Cuotas</th><th class="r">Monto</th><th>Primera</th><th>Última</th><th></th></tr></thead><tbody>';
@@ -175,7 +180,6 @@ function renderResumenes(){
   });
   var okDocs=cc.docs.filter(function(d){return d.R});
   if(okDocs.length&&!cc.busy){
-    h+='<div class="fl-row mt"><label class="f sm grow">Categoría de las compras<input id="cc-catdef" list="dl-cats2" value="'+esc(cc.catDef)+'" maxlength="40"></label><label class="f sm grow">Categoría de impuestos e intereses<input id="cc-catcargo" list="dl-cats2" value="'+esc(cc.catCargo)+'" maxlength="40"></label></div>';
     h+='<datalist id="dl-cats2">'+ccCatsGasto().map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist><datalist id="dl-cards2">'+usedCards().map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
     cc.docs.forEach(function(d,di){if(d.R)h+=ccDocHtml(d,di)});
     var T=ccTotals();
@@ -198,11 +202,11 @@ function ccCanon(name){
 function importResumenes(){
   if(!ccTotals().n)return;
   snapshotBefore();
-  var added=0,sum=0,tarj={},def=ccCanon(cc.catDef),car=ccCanon(cc.catCargo)||def,news=[],ops={};
+  var added=0,sum=0,tarj={},news=[],ops={};
   /* 1) se decide todo con el plan tal como está */
   cc.docs.forEach(function(d){
     if(!d.R)return;
-    var tarjeta=String(d.tarjeta||'').trim()||(d.R.banco||'Tarjeta'),rows=ccRows(d);
+    var tarjeta=String(d.tarjeta||'').trim()||(d.R.banco||'Tarjeta'),rows=ccRows(d),def=ccCanon(ccCatOf(d,'compra')),car=ccCanon(ccCatOf(d,'cargo'))||def;
     rows.forEach(function(r){
       if(!r.on)return;
       var cat=r.kind==='cargo'?car:def,it={id:uid(),tipo:'egreso',cat:cat,desc:r.desc.slice(0,80),inicio:r.inicio,monto:r.monto,cuotas:r.cuotas,pago:CC_PAGO,tarjeta:tarjeta};

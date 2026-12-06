@@ -118,7 +118,7 @@ function isAh(name){var c=S.cats.egreso.filter(function(x){return x.name===name}
 function canonCat(t,name){var n=String(name).trim().toLowerCase(),c=S.cats[t].filter(function(x){return x.name.toLowerCase()===n})[0];return c?c.name:String(name).trim()}
 var SUGERIDAS={
   ingreso:[{name:'Sueldo',fija:true},{name:'Horas extras',fija:false},{name:'SAC',fija:false},{name:'Extras',fija:false}],
-  egreso:[{name:'Alquiler',fija:true,ahorro:false},{name:'Servicios',fija:true,ahorro:false},{name:'Seguro',fija:true,ahorro:false},{name:'Suscripciones',fija:true,ahorro:false},{name:'Telefonía',fija:true,ahorro:false},{name:'Hogar',fija:true,ahorro:false},{name:'Tarjeta',fija:false,ahorro:false},{name:'Préstamos',fija:false,ahorro:false},{name:'Otros gastos fijos',fija:true,ahorro:false},{name:'Ahorro',fija:true,ahorro:true}]
+  egreso:[{name:'Alquiler',fija:true,ahorro:false},{name:'Servicios',fija:true,ahorro:false},{name:'Seguro',fija:true,ahorro:false},{name:'Suscripciones',fija:true,ahorro:false},{name:'Telefonía',fija:true,ahorro:false},{name:'Hogar',fija:true,ahorro:false},{name:'Macro',fija:false,ahorro:false},{name:'Bancor',fija:false,ahorro:false},{name:'Mercado Pago',fija:false,ahorro:false},{name:'Préstamos',fija:false,ahorro:false},{name:'Otros gastos fijos',fija:true,ahorro:false},{name:'Ahorro',fija:true,ahorro:true}]
 };
 var PAGOS=['Efectivo','Débito','Tarjeta de crédito','Transferencia','Débito automático','Otro'];
 
@@ -210,11 +210,18 @@ function renderAuth(msg,ok,user){
 function startSession(user,key,state){
   session={user:user,key:key};
   S=state;ensureState();
+  /* Una sola vez por cuenta: Macro, Bancor y Mercado Pago pasan a ser categorías propias (se guarda una copia antes). */
+  var movidos=0,migro=false;
+  if(!S.migEnt){
+    var raw0=lsGet(DATA_PREFIX+user);if(raw0)lsSet(DATA_PREFIX+user+'-preentidades',raw0);
+    movidos=migrarEntidades();S.migEnt=1;migro=true;
+  }
   $('#auth').hidden=true;$('#app').hidden=false;
   $('#who').textContent=user;
   $('#avatar').textContent=user.charAt(0).toUpperCase();
   setStatus('Sesión iniciada');
   renderAll();
+  if(migro){persist();if(movidos)toast(movidos+(movidos===1?' movimiento pasó':' movimientos pasaron')+' de «Tarjeta» a su categoría (Macro, Bancor o Mercado Pago)','ok')}
   if(typeof syStart==='function')syStart();
 }
 function submitAuth(e){

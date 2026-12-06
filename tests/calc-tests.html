@@ -326,6 +326,37 @@ t('entidades: Mercado Pago y Préstamos se reconocen y filtran como las tarjetas
   is(usedCards().indexOf('Mercado Pago')>-1&&usedCards().indexOf('Préstamos')>-1,true);
 });
 
+t('categorías propias: lo que estaba en «Tarjeta» pasa a Macro, Bancor o Mercado Pago',function(){
+  fresh('2026-12');
+  var a=item({tipo:'egreso',cat:'Tarjeta',desc:'tele',inicio:'2026-12',monto:100,cuotas:3,tarjeta:'Macro'});
+  var b=item({tipo:'egreso',cat:'Tarjeta',desc:'Compra Mercado Pago',inicio:'2026-12',monto:200,cuotas:3});
+  var c=item({tipo:'egreso',cat:'Tarjeta',desc:'x',inicio:'2026-12',monto:50,cuotas:2,tarjeta:'Bancor Visa'});
+  var d=item({tipo:'egreso',cat:'Tarjeta',desc:'sin dato',inicio:'2026-12',monto:70,cuotas:2});
+  var e=item({tipo:'egreso',cat:'Otros',desc:'otra cosa',inicio:'2026-12',monto:70,cuotas:2,tarjeta:'Macro'});
+  is(migrarEntidades(),3);
+  is(a.cat,'Macro');is(b.cat,'Mercado Pago');is(c.cat,'Bancor');is(d.cat,'Tarjeta');is(e.cat,'Otros');
+  var nm=S.cats.egreso.map(function(x){return x.name});
+  is(nm.indexOf('Macro')>-1&&nm.indexOf('Bancor')>-1&&nm.indexOf('Mercado Pago')>-1,true);
+  is(nm.indexOf('Tarjeta')>-1,true,'«Tarjeta» se queda si todavía tiene movimientos');
+  is(nm.indexOf('Macro')<nm.indexOf('Alquiler')+10,true);
+  d.cat='Macro';migrarEntidades();
+  is(S.cats.egreso.some(function(x){return x.name==='Tarjeta'}),false,'«Tarjeta» vacía se quita');
+  is(migrarEntidades(),0);
+});
+t('categorías propias: la entidad sale de la categoría y filtra igual',function(){
+  fresh('2026-12');
+  item({tipo:'egreso',cat:'Macro',desc:'a',inicio:'2026-12',monto:100,cuotas:3});
+  item({tipo:'egreso',cat:'Bancor',desc:'b',inicio:'2026-12',monto:100,cuotas:3});
+  is(financiaciones(0,'Macro').length,1);is(financiaciones(0,'Bancor').length,1);is(financiaciones(0,'__none').length,0);
+});
+t('resumen: cada banco se carga en su propia categoría',function(){
+  fresh('2027-01');cc={open:false,docs:[],catDef:'',catCargo:''};
+  is(ccCatOf({tarjeta:'Bancor'},'compra'),'Bancor');is(ccCatOf({tarjeta:'Macro'},'cargo'),'Macro');
+  is(ccCatOf({tarjeta:'Macro',cat:'Otra'},'compra'),'Otra');
+  cc.catDef='Forzada';is(ccCatOf({tarjeta:'Macro'},'compra'),'Forzada');is(ccCatOf({tarjeta:'Macro'},'cargo'),'Macro');
+  cc.catDef='';
+});
+
 /* sincronización: partes que no necesitan red */
 t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
   is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);

@@ -89,15 +89,46 @@ function finOf(it,ref){
 /* «Tarjeta o entidad» de una financiación: la que se indicó; si no hay, se reconoce Préstamos (por categoría)
    y Mercado Pago (por categoría o descripción). Mercado Pago y los préstamos no son tarjetas, pero se pagan en
    cuotas y se filtran igual. */
-var ENTIDADES=['Mercado Pago','Préstamos'];
+var ENTIDADES=['Macro','Bancor','Mercado Pago','Préstamos'];
 function sinAcentos(s){return normTxt(s).normalize('NFD').replace(/[̀-ͯ]/g,'')}
+/* Nombre canónico si el texto es exactamente una de las entidades (sin importar mayúsculas, acentos ni singular/plural). */
+function entCanon(s){
+  var k=sinAcentos(s).replace(/ /g,'');if(k==='prestamo')k='prestamos';
+  for(var n=0;n<ENTIDADES.length;n++)if(sinAcentos(ENTIDADES[n]).replace(/ /g,'')===k)return ENTIDADES[n];
+  return '';
+}
+/* Entidad que menciona un texto libre (Macro, Bancor o Mercado Pago), aunque tenga más palabras. */
+function entEn(s){
+  var k=sinAcentos(s);
+  if(/mercado ?pago/.test(k))return 'Mercado Pago';
+  if(/\bbancor\b/.test(k))return 'Bancor';
+  if(/\bmacro\b/.test(k))return 'Macro';
+  return '';
+}
 function entidadDe(i){
   var t=String(i.tarjeta||'').trim();
-  if(t){var k=sinAcentos(t);if(k==='prestamos'||k==='prestamo')return 'Préstamos';if(/^mercado ?pago$/.test(k))return 'Mercado Pago';return t}
-  var c=sinAcentos(i.cat);
-  if(c==='prestamos'||c==='prestamo')return 'Préstamos';
-  if(/mercado ?pago/.test(c+' '+sinAcentos(i.desc)))return 'Mercado Pago';
-  return '';
+  if(t)return entCanon(t)||t;
+  var c=entCanon(i.cat);if(c)return c;
+  return entEn(i.desc)==='Mercado Pago'?'Mercado Pago':'';
+}
+/* Pasa a categorías propias (Macro, Bancor, Mercado Pago) lo que estaba en «Tarjeta». Devuelve cuántos movimientos movió. */
+function migrarEntidades(){
+  var n=0;
+  S.items.forEach(function(i){
+    if(i.tipo!=='egreso'||isAh(i.cat)||!/tarjeta/i.test(i.cat))return;
+    var e=entEn(i.tarjeta)||entEn(i.desc);
+    if(!e)return;
+    i.cat=e;n++;
+  });
+  var names=S.cats.egreso.map(function(c){return c.name}),at=names.length;
+  names.forEach(function(nm,k){if(/tarjeta/i.test(nm)&&k<at)at=k});
+  ['Macro','Bancor','Mercado Pago'].forEach(function(e){
+    if(S.items.some(function(i){return i.tipo==='egreso'&&i.cat===e})&&!S.cats.egreso.some(function(c){return c.name===e})){S.cats.egreso.splice(at++,0,{name:e,fija:false,ahorro:false})}
+  });
+  S.cats.egreso=S.cats.egreso.filter(function(c){
+    return !(/^tarjeta$/i.test(c.name)&&!S.items.some(function(i){return i.cat===c.name})&&!(S.presup.cats[c.name]>0));
+  });
+  return n;
 }
 /* Filtro: undefined/'' = todas, '__none' = las que no tienen tarjeta ni entidad, o el nombre elegido. */
 function cardMatch(i,tarjeta){
