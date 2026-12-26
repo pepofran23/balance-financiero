@@ -480,6 +480,42 @@ t('colchón: ensureState normaliza lo guardado y descarta campos viejos',functio
   coSetup();S.colchon={meses:50,pots:['Ahorro'],sinAsignar:true};ensureState();is(S.colchon.meses,6);is(S.colchon.base,'plan3');is(S.colchon.pots,undefined);is(S.colchon.sinAsignar,undefined);
 });
 
+/* efectivo y homebanking */
+function cnSetup(){
+  fresh(idxToYm(NOW));var m=idxToYm(NOW);
+  item({tipo:'ingreso',cat:'Sueldo',desc:'sueldo',inicio:m,monto:1000,cuotas:0,pago:'Transferencia'});
+  item({tipo:'ingreso',cat:'Extras',desc:'changa',inicio:m,monto:200,cuotas:0,pago:'Efectivo'});
+  item({tipo:'egreso',cat:'Alquiler',desc:'alquiler',inicio:m,monto:400,cuotas:0});
+  item({tipo:'egreso',cat:'Tarjeta',desc:'compras',inicio:m,monto:300,cuotas:0,pago:'Débito',ef:100});
+  item({tipo:'egreso',cat:'Ahorro',desc:'ahorro',inicio:m,monto:50,cuotas:0,pago:'Efectivo'});
+}
+t('efectivo/homebanking: cada movimiento es efectivo, homebanking o repartido',function(){
+  is(canalOf({monto:100,pago:'Efectivo'}),'efectivo');is(canalOf({monto:100}),'banco');is(canalOf({monto:100,pago:'Transferencia'}),'banco');
+  is(canalOf({monto:1000,pago:'Débito',ef:300}),'mixto');is(canalOf({monto:100,ef:100}),'efectivo','toda la plata en efectivo');is(canalOf({monto:100,ef:500}),'efectivo');
+  var s=canalSplit({monto:1000,ef:300},800);eq(s.efectivo,240);eq(s.banco,560);
+});
+t('efectivo/homebanking: el balance separa ingresos, egresos y libre por canal',function(){
+  cnSetup();var r=rowAt(NOW),e=r.can.efectivo,b=r.can.banco;
+  eq(r.ingTot,1200);eq(r.gas,700);eq(r.ah,50);eq(r.res,450);
+  eq(e.ingTot,200);eq(e.extras,200);eq(e.gas,100);eq(e.ah,50);eq(e.res,50);
+  eq(b.ingTot,1000);eq(b.ingFijo,1000);eq(b.gas,600);eq(b.ah,0);eq(b.res,400);
+  eq(e.res+b.res,r.res,'efectivo + homebanking = general');eq(e['egr$']+b['egr$'],r['egr$']);
+  eq(e.byCat.Tarjeta,100);eq(b.byCat.Tarjeta,200);eq(b.byCat.Alquiler,400);
+});
+t('efectivo/homebanking: totales del período y vista por canal',function(){
+  cnSetup();var rows=computeBase().rows.slice(0,3),T=canalTotales(rows);
+  eq(T.all.ing,3600);eq(T.efectivo.ing,600);eq(T.banco.ing,3000);eq(T.efectivo.res,150);eq(T.banco.res,1200);eq(T.efectivo.res+T.banco.res,T.all.res);
+  is(canalRow(rows[0],'all'),rows[0]);is(canalRow(rows[0],'efectivo'),rows[0].can.efectivo);
+});
+t('efectivo/homebanking: cada línea del mes sabe su parte en cada canal',function(){
+  cnSetup();var l=rowAt(NOW).egr.filter(function(x){return x.it.cat==='Tarjeta'})[0];
+  is(l.canal,'mixto');eq(l.part.efectivo,100);eq(l.part.banco,200);
+});
+t('efectivo/homebanking: se valida la parte en efectivo al cargar los datos',function(){
+  cnSetup();var x=S.items.filter(function(i){return i.cat==='Tarjeta'})[0];
+  x.ef='150';ensureState();eq(x.ef,150);x.ef=-5;ensureState();is(x.ef,undefined);x.ef='abc';ensureState();is(x.ef,undefined);
+});
+
 /* sincronización: partes que no necesitan red */
 t('sync: se ingresa solo con el usuario (el email interno sale del usuario y no se pide)',function(){
   is(syUserOk('toti'),true);is(syUserOk('a b'),false);is(syUserOk('ab'),false);

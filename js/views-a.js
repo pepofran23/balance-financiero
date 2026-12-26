@@ -151,7 +151,8 @@ function mvLines(){
       var t=lineTipo(x);
       if(mv.tipo!=='todos'&&mv.tipo!==t)return;
       if(mv.cat&&x.it.cat!==mv.cat)return;
-      if(mv.pago&&(x.it.pago||'')!==mv.pago)return;
+      if(mv.pago==='__efectivo'||mv.pago==='__banco'){if(!(x.part[mv.pago==='__efectivo'?'efectivo':'banco']>0.005))return}
+      else if(mv.pago&&(x.it.pago||'')!==mv.pago)return;
       if(q&&normTxt(x.it.cat+' '+(x.it.desc||'')+' '+(x.it.tarjeta||'')).indexOf(q)<0)return;
       out.push(x);
     });
@@ -167,7 +168,7 @@ function renderMvList(){
   h+='<div class="fl-row"><label class="f sm">Período<select id="mv-scope"><option value="mes"'+(mv.scope==='mes'?' selected':'')+'>Un mes</option><option value="anio"'+(mv.scope==='anio'?' selected':'')+'>Todo el año</option><option value="todo"'+(mv.scope==='todo'?' selected':'')+'>Todos los meses</option></select></label>';
   h+='<label class="f sm">Tipo<select id="mv-tipo">'+[['todos','Todos'],['ingreso','Ingresos'],['egreso','Egresos'],['ahorro','Ahorros']].map(function(x){return '<option value="'+x[0]+'"'+(mv.tipo===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label>';
   h+='<label class="f sm">Categoría<select id="mv-cat"><option value="">Todas</option>'+allCatsNames.map(function(n){return '<option'+(mv.cat===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>';
-  h+='<label class="f sm">Medio de pago<select id="mv-pago"><option value="">Todos</option>'+PAGOS.map(function(n){return '<option'+(mv.pago===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>';
+  h+='<label class="f sm">Medio de pago<select id="mv-pago"><option value="">Todos</option><option value="__efectivo"'+(mv.pago==='__efectivo'?' selected':'')+'>Solo efectivo</option><option value="__banco"'+(mv.pago==='__banco'?' selected':'')+'>Solo homebanking</option>'+PAGOS.map(function(n){return '<option'+(mv.pago===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>';
   h+='<label class="f sm grow">Buscar<input id="mv-q" value="'+esc(mv.q)+'" placeholder="descripción, categoría o tarjeta"></label></div></div>';
   var ti=0,te=0,ta=0;
   lines.forEach(function(x){var v=lineAmt(x),t=lineTipo(x);if(t==='ingreso')ti+=v;else if(t==='ahorro')ta+=v;else te+=v});
@@ -178,7 +179,7 @@ function renderMvList(){
     h+='<div class="scroll"><table class="mov lst"><thead><tr><th>'+(multi?'Mes · día':'Día')+'</th><th>Descripción</th><th>Categoría</th><th>Medio</th><th>Cuota</th><th>Monto</th><th>Estado</th><th></th></tr></thead><tbody>';
     shown.forEach(function(x){
       var t=lineTipo(x),inc=t==='ingreso';
-      h+='<tr><td>'+(multi?esc(lab(x.idx))+' · ':'')+(x.dia>0?String(Math.min(x.dia,dim(x.idx))).padStart(2,'0'):'–')+'</td><td class="l"><b>'+esc(x.it.desc||x.it.cat)+'</b>'+(x.it.tarjeta?'<small class="note"> '+esc(x.it.tarjeta)+'</small>':'')+'</td><td class="l">'+esc(x.it.cat)+' '+(t==='ahorro'?pill('ahorro','pos'):'')+'</td><td class="l">'+(x.it.pago?esc(x.it.pago):'<span class="note">–</span>')+'</td><td>'+(x.it.cuotas>0?(x.it.cuotas===1?'único':x.n+'/'+x.it.cuotas):pill('mensual','mute'))+'</td><td class="'+(inc?'pos':'')+'"><b>'+(inc?'+':'−')+moneyX(lineAmt(x))+'</b>'+(x.done&&Math.abs(x.real-x.monto)>=0.5?'<small class="note"> plan '+moneyX(x.monto)+'</small>':'')+'</td><td>'+(x.done?pill('Confirmado','pos'):pill('Plan','mute'))+'</td>';
+      h+='<tr><td>'+(multi?esc(lab(x.idx))+' · ':'')+(x.dia>0?String(Math.min(x.dia,dim(x.idx))).padStart(2,'0'):'–')+'</td><td class="l"><b>'+esc(x.it.desc||x.it.cat)+'</b>'+(x.it.tarjeta?'<small class="note"> '+esc(x.it.tarjeta)+'</small>':'')+'</td><td class="l">'+esc(x.it.cat)+' '+(t==='ahorro'?pill('ahorro','pos'):'')+'</td><td class="l">'+(x.canal==='mixto'?'Efectivo '+moneyX(x.part.efectivo)+' + Homebanking '+moneyX(x.part.banco):(x.it.pago?esc(x.it.pago):'<span class="note">Homebanking</span>'))+'</td><td>'+(x.it.cuotas>0?(x.it.cuotas===1?'único':x.n+'/'+x.it.cuotas):pill('mensual','mute'))+'</td><td class="'+(inc?'pos':'')+'"><b>'+(inc?'+':'−')+moneyX(lineAmt(x))+'</b>'+(x.done&&Math.abs(x.real-x.monto)>=0.5?'<small class="note"> plan '+moneyX(x.monto)+'</small>':'')+'</td><td>'+(x.done?pill('Confirmado','pos'):pill('Plan','mute'))+'</td>';
       h+='<td><div class="actions"><button class="icon-btn" type="button" data-qc="'+esc(x.key)+'" title="'+(x.done?'Deshacer confirmación':'Confirmar como planificado')+'" aria-label="'+(x.done?'Deshacer confirmación':'Confirmar')+'">'+ic(x.done?'x':'check')+'</button><button class="icon-btn" type="button" data-edit="'+esc(x.it.id)+'" title="Editar" aria-label="Editar">'+ic('edit')+'</button><button class="icon-btn danger" type="button" data-del="'+esc(x.it.id)+'" title="Borra toda la serie" aria-label="Borrar">'+ic('trash')+'</button></div></td></tr>';
     });
     h+='</tbody></table></div>';
@@ -248,7 +249,7 @@ function blankForm(tipo,cat,inicio,modo){
   var c=cat||'';
   if(!c&&typeof S!=='undefined'&&S.cats){var l=S.cats[tipo]||[];c=(l[0]||{}).name||''}
   var m=modo||(c&&S.cats&&isFija(tipo,c)?'mensual':'unico');
-  return {open:false,id:null,orig:null,tipo:tipo,cat:c,desc:'',inicio:inicio||idxToYm(NOW),monto:'',modo:m,cuotas:'3',actual:'1',total:'',dia:'',pago:'',tarjeta:'',later:true,creating:false,newName:'',newFija:false,newAh:false,err:'',dup:false,dupOk:false};
+  return {open:false,id:null,orig:null,tipo:tipo,cat:c,desc:'',inicio:inicio||idxToYm(NOW),monto:'',modo:m,cuotas:'3',actual:'1',total:'',dia:'',pago:'',canal:'banco',ef:'',tarjeta:'',later:true,creating:false,newName:'',newFija:false,newAh:false,err:'',dup:false,dupOk:false};
 }
 function isRecEdit(){return !!(form.id&&form.orig&&form.orig.cuotas<=0)}
 function monthOptions(sel){
@@ -258,7 +259,7 @@ function monthOptions(sel){
 function captureForm(){
   var g=function(id){return $('#'+id)};
   if(g('f-cat')&&g('f-cat').value!=='__new')form.cat=g('f-cat').value;
-  ['desc','inicio','monto','cuotas','actual','total','dia','pago','tarjeta'].forEach(function(k){if(g('f-'+k))form[k]=g('f-'+k).value});
+  ['desc','inicio','monto','cuotas','actual','total','dia','pago','ef','tarjeta'].forEach(function(k){if(g('f-'+k))form[k]=g('f-'+k).value});
   if(g('f-later'))form.later=g('f-later').checked;
 }
 function nCuotas(){var n=parseInt(form.cuotas,10);return form.modo==='unico'?1:(form.modo==='mensual'?0:n)}
@@ -293,7 +294,10 @@ function renderModal(){
       h+='<label class="f">Total de la compra<input id="f-total" inputmode="decimal" value="'+esc(form.total)+'" placeholder="se calcula solo"></label>';
     }
     h+='<label class="f">'+(form.tipo==='ingreso'?'Día de cobro':'Día de vencimiento')+' <small>(opcional)</small><input id="f-dia" type="number" min="1" max="31" step="1" value="'+esc(form.dia)+'" placeholder="1 a 31"></label>';
-    h+='<label class="f">Medio de pago <small>(opcional)</small><select id="f-pago"><option value="">Sin especificar</option>'+PAGOS.map(function(p){return '<option'+(form.pago===p?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>';
+    var cnl=form.canal==='efectivo'||form.canal==='mixto'?form.canal:'banco',enEf=cnl==='efectivo';
+    h+='<div class="wide"><div class="f-lab">'+(form.tipo==='ingreso'?'¿Cómo lo cobrás?':'¿Cómo lo pagás?')+'</div><div class="seg full" role="group" aria-label="Efectivo u homebanking">'+[['efectivo','Efectivo'],['banco','Homebanking'],['mixto','Repartido']].map(function(x){return '<button type="button" data-canal="'+x[0]+'" aria-pressed="'+(cnl===x[0])+'">'+x[1]+'</button>'}).join('')+'</div></div>';
+    if(cnl==='mixto')h+='<label class="f wide">Parte en efectivo <small>(de '+(isCu?'cada cuota':'cada pago')+'; el resto va a homebanking)</small><input id="f-ef" inputmode="decimal" value="'+esc(form.ef)+'" placeholder="0,00"><small id="f-efrest" class="note"></small></label>';
+    if(!enEf)h+='<label class="f">Medio de pago <small>(opcional)</small><select id="f-pago"><option value="">Sin especificar</option>'+PAGOS.filter(function(p){return p!=='Efectivo'}).map(function(p){return '<option'+(form.pago===p?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>';
     if(form.tipo==='egreso'&&(isCu||form.pago==='Tarjeta de crédito'))h+='<label class="f">Tarjeta o entidad <small>(opcional)</small><input id="f-tarjeta" list="dl-cards" value="'+esc(form.tarjeta)+'" placeholder="Ej: Visa, Mercado Pago, Préstamos" maxlength="30"></label><datalist id="dl-cards">'+usedCards().map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
     if(rec&&form.modo==='mensual')h+='<label class="check wide"><input type="checkbox" id="f-later"'+(form.later?' checked':'')+'> Aplicar también a todos los meses siguientes de «'+esc(form.cat)+'»</label>';
     h+='<div class="preview wide" id="f-prev"></div>';
@@ -308,6 +312,8 @@ function renderModal(){
 function updatePreview(){
   var p=$('#f-prev');if(!p)return;
   captureForm();
+  var fr=$('#f-efrest');
+  if(fr){var m0=parseAmount(form.monto),e0=parseAmount(form.ef);fr.textContent=(m0>0&&e0>0)?(e0<m0?'Resto en homebanking: '+moneyX(m0-e0):'La parte en efectivo tiene que ser menor al monto total.'):'';}
   var monto=parseAmount(form.monto),rec=isRecEdit(),verb=form.tipo==='ingreso'?'cobrás ':(isAh(form.cat)?'ahorrás ':'pagás '),s=ym(form.inicio),V=verb.charAt(0).toUpperCase()+verb.slice(1);
   if(!(monto>0)){p.textContent=form.modo==='mensual'?'Cargá el monto mensual. Se repite todos los meses desde el mes que elijas.':(form.modo==='cuotas'?'Cargá el valor de una cuota y la cantidad de cuotas. Acá vas a ver el total, cuántas pagaste y cuánto falta.':'Cargá el monto del movimiento.');return}
   if(form.modo==='unico'){p.textContent=V+moneyX(monto)+' en '+labL(s)+(form.dia?' (día '+form.dia+')':'')+'.';return}
@@ -332,6 +338,7 @@ function validateForm(){
     var n=parseInt(form.cuotas,10);
     if(!(n>=1&&n<=360)||String(n)!==String(form.cuotas).trim())errs.push('La cantidad de cuotas tiene que ser un número entero entre 1 y 360.');
   }
+  if(form.canal==='mixto'){var ef=parseAmount(form.ef);if(!(ef>0&&ef<monto))errs.push('Repartido: la parte en efectivo tiene que ser mayor a cero y menor al monto; el resto va a homebanking.')}
   if(String(form.dia).trim()!==''){var d=+form.dia;if(!(d>=1&&d<=31&&Math.floor(d)===d))errs.push('El día tiene que estar entre 1 y 31.')}
   if(String(form.desc).length>80)errs.push('La descripción es demasiado larga (máximo 80 caracteres).');
   return {errs:errs,cat:cat,monto:monto};
@@ -343,9 +350,13 @@ function submitMov(e){
   if(v.errs.length){form.err=v.errs.join(' ');form.dup=false;var er=$('#f-err');if(er){er.textContent=form.err;er.hidden=false}return}
   var base={tipo:form.tipo,cat:v.cat,desc:form.desc.trim(),inicio:form.inicio,monto:Math.round(v.monto*100)/100,cuotas:nCuotas()};
   var orig=form.orig,rec=Object.assign({},orig||{},base,{id:form.id||uid()});
-  ['dia','pago','tarjeta'].forEach(function(k){delete rec[k]});
+  ['dia','pago','tarjeta','ef'].forEach(function(k){delete rec[k]});
   if(String(form.dia).trim()!=='')rec.dia=+form.dia;
-  if(form.pago)rec.pago=form.pago;
+  if(form.canal==='efectivo')rec.pago='Efectivo';
+  else{
+    if(form.pago&&form.pago!=='Efectivo')rec.pago=form.pago;
+    if(form.canal==='mixto')rec.ef=Math.round(parseAmount(form.ef)*100)/100;
+  }
   if(form.tarjeta&&form.tipo==='egreso'&&(form.modo==='cuotas'||form.pago==='Tarjeta de crédito'))rec.tarjeta=form.tarjeta.trim();
   if(!form.id&&!form.dupOk&&dupOf(rec)){form.dup=true;form.err='Ya cargaste un movimiento igual (misma categoría, descripción, mes, monto y cuotas). Si es otro distinto, agregalo igual.';renderModal();return}
   var msg='Movimiento agregado al plan';
@@ -383,7 +394,7 @@ function startEdit(id){
   var i=S.items.filter(function(x){return x.id===id})[0];if(!i)return;
   var rec=i.cuotas<=0,modo=rec?'mensual':(i.cuotas===1?'unico':'cuotas');
   var f=blankForm(i.tipo,i.cat,rec?idxToYm(Math.max(ym(i.inicio),NOW)):i.inicio,modo);
-  Object.assign(f,{id:i.id,orig:i,desc:i.desc||'',monto:String(i.monto).replace('.',','),cuotas:String(i.cuotas>0?i.cuotas:3),total:i.cuotas>1?fmtIn(i.monto*i.cuotas):'',dia:i.dia?String(i.dia):'',pago:i.pago||'',tarjeta:i.tarjeta||''});
+  Object.assign(f,{id:i.id,orig:i,desc:i.desc||'',monto:String(i.monto).replace('.',','),cuotas:String(i.cuotas>0?i.cuotas:3),total:i.cuotas>1?fmtIn(i.monto*i.cuotas):'',dia:i.dia?String(i.dia):'',pago:i.pago||'',canal:canalOf(i),ef:canalOf(i)==='mixto'?fmtIn(+i.ef):'',tarjeta:i.tarjeta||''});
   openForm(f);
 }
 function newForm(tipo,cat,modo){

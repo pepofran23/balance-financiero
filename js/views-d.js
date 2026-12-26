@@ -7,18 +7,18 @@ function csvCell(v){var s=numCsv(v);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'
 function exportData(kind){
   var C=compute(),rg=repRange(),i;
   if(kind==='balance'){
-    var head=['Mes','Ingresos','Extras','Gastos','Ahorro','Libre','Caja de uso','Sobrante','Ahorro acumulado','Libre real','Ahorro acumulado real'].concat(C.cats);
+    var head=['Mes','Ingresos','Extras','Gastos','Ahorro','Libre','Caja de uso','Sobrante','Ahorro acumulado','Libre real','Ahorro acumulado real','Ingresos efectivo','Ingresos homebanking','Egresos efectivo','Egresos homebanking','Libre efectivo','Libre homebanking'].concat(C.cats);
     return {name:'balance',head:head,rows:C.rows.map(function(r){
-      var a=[idxToYm(r.idx),r.ingFijo,r.extras,r.gas,r.ah,r.res,r.uso,r.sob,r.acc,r.resR,r.accR];
+      var a=[idxToYm(r.idx),r.ingFijo,r.extras,r.gas,r.ah,r.res,r.uso,r.sob,r.acc,r.resR,r.accR,r.can.efectivo.ingTot,r.can.banco.ingTot,r.can.efectivo['egr$'],r.can.banco['egr$'],r.can.efectivo.res,r.can.banco.res];
       C.cats.forEach(function(k){a.push(r.byCat[k]||0)});return a;
     })};
   }
   if(kind==='movs'){
     var rows=[];
     for(i=rg[0];i<=rg[1];i++){var r=rowAt(i);if(!r)continue;
-      r.ing.concat(r.egr).forEach(function(x){rows.push([idxToYm(i),x.dia||'',x.it.tipo==='ingreso'?'Ingreso':(x.ah?'Ahorro':'Egreso'),x.it.cat,x.it.desc||'',x.it.pago||'',x.it.tarjeta||'',x.it.cuotas>0?x.n+'/'+x.it.cuotas:'mensual',x.monto,x.done?x.real:'',x.done?'Sí':'No'])});
+      r.ing.concat(r.egr).forEach(function(x){rows.push([idxToYm(i),x.dia||'',x.it.tipo==='ingreso'?'Ingreso':(x.ah?'Ahorro':'Egreso'),x.it.cat,x.it.desc||'',x.it.pago||'',x.it.tarjeta||'',x.it.cuotas>0?x.n+'/'+x.it.cuotas:'mensual',x.monto,x.done?x.real:'',x.done?'Sí':'No',x.part.efectivo,x.part.banco])});
     }
-    return {name:'movimientos',head:['Mes','Día','Tipo','Categoría','Descripción','Medio de pago','Tarjeta','Cuota','Monto plan','Monto real','Confirmado'],rows:rows};
+    return {name:'movimientos',head:['Mes','Día','Tipo','Categoría','Descripción','Medio de pago','Tarjeta','Cuota','Monto plan','Monto real','Confirmado','Plan en efectivo','Plan en homebanking'],rows:rows};
   }
   return {name:'cuotas',head:['Descripción','Categoría','Tarjeta','Valor de la cuota','Cantidad de cuotas','Cuota actual','Pagadas','Pendientes','Total de la compra','Saldo pendiente','Primera cuota','Última cuota','Estado'],rows:financiaciones(NOW).map(function(f){
     return [f.it.desc||f.it.cat,f.it.cat,entidadDe(f.it),f.it.monto,f.N,f.actual||'',f.pag,f.pend,f.total,f.saldo,idxToYm(f.s),idxToYm(f.fin),f.est];

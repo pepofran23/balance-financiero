@@ -12,6 +12,20 @@ function amountAt(it,idx){
 var _mc=null;
 function invalidate(){_mc=null}
 
+/* Canal de un movimiento. Si tiene `ef` (la parte en efectivo de cada pago), esa parte va a efectivo y el resto a
+   homebanking. Si no, es todo efectivo cuando el medio de pago es Efectivo; todo lo demás (transferencia, débito,
+   tarjeta, sin especificar…) es homebanking. */
+function canalSplit(it,monto){
+  var m=monto==null?it.monto:monto;
+  if(+it.ef>0&&it.monto>0){var sh=Math.min(+it.ef,it.monto)/it.monto;return {efectivo:m*sh,banco:m*(1-sh)}}
+  return it.pago==='Efectivo'?{efectivo:m,banco:0}:{efectivo:0,banco:m};
+}
+/* 'efectivo' | 'banco' | 'mixto' (repartido entre los dos) */
+function canalOf(it){var s=canalSplit(it,it.monto);return s.banco<0.005?'efectivo':(s.efectivo<0.005?'banco':'mixto')}
+var CANALES={all:'General',efectivo:'Efectivo',banco:'Homebanking'};
+function canalBox(){return {ingFijo:0,extras:0,gas:0,ah:0,byCat:{},ingBy:{}}}
+function canalFin(b){b.ingTot=b.ingFijo+b.extras;b['egr$']=b.gas+b.ah;b.res=b.ingTot-b.gas-b.ah;return b}
+
 /* 60 meses desde config.inicio. «Real» = monto confirmado, o el planificado si todavía no se confirmó. */
 function computeBase(){
   if(_mc)return _mc;
@@ -20,25 +34,33 @@ function computeBase(){
   var retAt={};(S.retiros||[]).forEach(function(t){var i=ym(t.mes);if(i>=start&&isAh(t.cat))retAt[i]=(retAt[i]||0)+t.monto});
   for(var k=0;k<60;k++){
     var idx=start+k,ret=retAt[idx]||0,ing=[],egr=[],byCat={},byCatR={},ingBy={},ingByR={},extras=0,ingFijo=0,gas=0,ah=0,ingR=0,gasR=0,ahR=0,ahC=0,ahCP=0,nL=0,nC=0,cuo=0,fij=0;
+    var can={efectivo:canalBox(),banco:canalBox()};
     S.items.forEach(function(it){
       var a=amountAt(it,idx);if(!a)return;
-      var key=it.id+'|'+idxToYm(idx),cf=S.conf[key],real=cf?cf.m:a.monto;
-      var rec={it:it,n:a.n,monto:a.monto,key:key,done:!!cf,real:real,idx:idx,ah:it.tipo==='egreso'&&isAh(it.cat),dia:it.dia>0?it.dia:0};
+      var key=it.id+'|'+idxToYm(idx),cf=S.conf[key],real=cf?cf.m:a.monto,sp=canalSplit(it,a.monto);
+      var rec={it:it,n:a.n,monto:a.monto,key:key,done:!!cf,real:real,idx:idx,ah:it.tipo==='egreso'&&isAh(it.cat),dia:it.dia>0?it.dia:0,canal:canalOf(it),part:sp};
       nL++;if(cf)nC++;
+      var isExtra=it.tipo==='ingreso'&&String(it.cat).toLowerCase()==='extras';
+      ['efectivo','banco'].forEach(function(k){
+        var p=sp[k],cb=can[k];if(!(p>0))return;
+        if(it.tipo==='ingreso'){cb.ingBy[it.cat]=(cb.ingBy[it.cat]||0)+p;if(isExtra)cb.extras+=p;else cb.ingFijo+=p}
+        else{cb.byCat[it.cat]=(cb.byCat[it.cat]||0)+p;if(rec.ah)cb.ah+=p;else cb.gas+=p}
+      });
       if(it.tipo==='ingreso'){
         ing.push(rec);ingBy[it.cat]=(ingBy[it.cat]||0)+a.monto;ingByR[it.cat]=(ingByR[it.cat]||0)+real;ingR+=real;
-        if(String(it.cat).toLowerCase()==='extras')extras+=a.monto;else ingFijo+=a.monto;
+        if(isExtra)extras+=a.monto;else ingFijo+=a.monto;
       }else{
         egr.push(rec);byCat[it.cat]=(byCat[it.cat]||0)+a.monto;byCatR[it.cat]=(byCatR[it.cat]||0)+real;
         if(rec.ah){ah+=a.monto;ahR+=real;if(cf){ahC+=real;ahCP+=a.monto}}
         else{gas+=a.monto;gasR+=real;if(it.cuotas>0)cuo+=a.monto;if(isFija('egreso',it.cat))fij+=a.monto}
       }
     });
+    canalFin(can.efectivo);canalFin(can.banco);
     var ingTot=ingFijo+extras,res=ingTot-gas-ah,sb=res-c.uso,resR=ingR-gasR-ahR,sbR=resR-c.uso;
     acc+=ah+(sob?sb:Math.min(0,sb))-ret;
     accR+=ahR+(sob?sbR:Math.min(0,sbR))-ret;
     fundP+=ah-ret;fundC+=ahC-ret;
-    rows.push({ret:ret,idx:idx,ing:ing,egr:egr,byCat:byCat,byCatR:byCatR,ingBy:ingBy,ingByR:ingByR,extras:extras,ingFijo:ingFijo,ingTot:ingTot,gas:gas,ah:ah,egr$:gas+ah,res:res,uso:c.uso,sob:sb,acc:acc,
+    rows.push({can:can,ret:ret,idx:idx,ing:ing,egr:egr,byCat:byCat,byCatR:byCatR,ingBy:ingBy,ingByR:ingByR,extras:extras,ingFijo:ingFijo,ingTot:ingTot,gas:gas,ah:ah,egr$:gas+ah,res:res,uso:c.uso,sob:sb,acc:acc,
       ingR:ingR,gasR:gasR,ahR:ahR,resR:resR,sobR:sbR,accR:accR,fundP:fundP,fundC:fundC,ahC:ahC,ahCP:ahCP,nL:nL,nC:nC,cuo:cuo,fij:fij});
   }
   /* Deuda en cuotas: lo que falta pagar después del mes actual (convención de la planilla). Sin ahorros. */
@@ -53,6 +75,18 @@ function computeBase(){
   });
   _mc={rows:rows,debt:debt,lastIdx:lastIdx};
   return _mc;
+}
+/* La fila de un mes vista por canal: 'all' es la fila general; 'efectivo' o 'banco' trae solo esos movimientos. */
+function canalRow(r,c){return c==='efectivo'||c==='banco'?r.can[c]:r}
+/* Totales de un período (lista de filas) en general, en efectivo y en homebanking. */
+function canalTotales(rows){
+  var out={};
+  ['all','efectivo','banco'].forEach(function(c){
+    var t={ing:0,gas:0,ah:0,res:0};
+    rows.forEach(function(r){var v=canalRow(r,c);t.ing+=v.ingTot;t.gas+=v.gas;t.ah+=v.ah;t.res+=v.res});
+    out[c]=t;
+  });
+  return out;
 }
 function rowAt(idx){var B=computeBase(),r=B.rows[idx-B.rows[0].idx];return r||null}
 function modelRange(){var B=computeBase();return [B.rows[0].idx,B.rows[B.rows.length-1].idx]}

@@ -96,7 +96,7 @@ function ensureState(){
   if(!(S.presup.global>=0))S.presup.global=0;
   if(S.config.sobrante===undefined)S.config.sobrante=true;
   S.items=S.items.filter(function(i){return i&&i.id&&i.inicio&&(i.tipo==='ingreso'||i.tipo==='egreso')});
-  S.items.forEach(function(i){i.monto=+i.monto||0;i.cuotas=parseInt(i.cuotas,10)||0;if(!i.cat)i.cat='Sin categoría'});
+  S.items.forEach(function(i){i.monto=+i.monto||0;i.cuotas=parseInt(i.cuotas,10)||0;if(!i.cat)i.cat='Sin categoría';if(i.ef!==undefined){i.ef=+i.ef;if(!(i.ef>0))delete i.ef}});
   ['ingreso','egreso'].forEach(function(t){
     if(!S.cats[t])S.cats[t]=[];
     S.cats[t]=S.cats[t].map(function(c){return typeof c==='string'?{name:c,fija:false}:c});

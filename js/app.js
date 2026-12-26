@@ -67,12 +67,17 @@ document.addEventListener('click',function(e){
   if((b=t.closest('[data-tipo]'))){
     if(form.id)return;
     captureForm();var o=form;form=blankForm(b.getAttribute('data-tipo'),'',o.inicio,o.modo);
-    ['desc','monto','cuotas','dia','pago','tarjeta'].forEach(function(k){form[k]=o[k]});form.open=true;renderModal();return;
+    ['desc','monto','cuotas','dia','pago','canal','ef','tarjeta'].forEach(function(k){form[k]=o[k]});form.open=true;renderModal();return;
   }
   if((b=t.closest('[data-modo]'))){
     captureForm();form.modo=b.getAttribute('data-modo');form.dup=false;form.dupOk=false;form.err='';
     if(form.modo==='cuotas'&&form.total===''&&parseAmount(form.monto)>0)form.total=fmtIn(parseAmount(form.monto)*(parseInt(form.cuotas,10)||1));
     renderModal();return;
+  }
+  if((b=t.closest('[data-canal]'))){
+    captureForm();form.canal=b.getAttribute('data-canal');
+    if(form.canal!=='efectivo'&&form.pago==='Efectivo')form.pago='';
+    form.dup=false;form.dupOk=false;form.err='';renderModal();return;
   }
   if((b=t.closest('[data-mvmode]'))){mv.mode=b.getAttribute('data-mvmode');renderMov();return}
   if((b=t.closest('[data-rvmode]'))){rv.mode=b.getAttribute('data-rvmode');renderReal();return}
@@ -173,7 +178,7 @@ document.addEventListener('input',function(e){
     mv.q=e.target.value;var pos=e.target.selectionStart;renderMvList();
     var n=$('#mv-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}return;
   }
-  if(id==='f-monto'||id==='f-cuotas'||id==='f-dia'){updatePreview();return}
+  if(id==='f-monto'||id==='f-cuotas'||id==='f-dia'||id==='f-ef'){updatePreview();return}
   if(id==='f-newname'){form.newName=e.target.value;return}
   if(id==='i-text'){imp.text=e.target.value;renderImportPreview();return}
   if(id==='i-cat'){imp.cat=e.target.value;renderImportPreview();return}
@@ -201,7 +206,7 @@ document.addEventListener('change',function(e){
   if(id==='f-actual'){captureForm();var ac=parseInt(form.actual,10);if(ac>=1)form.inicio=idxToYm(NOW-ac+1);renderModal();return}
   if(id==='f-monto'){captureForm();if(form.modo==='cuotas'&&parseAmount(form.monto)>0&&parseInt(form.cuotas,10)>0){form.monto=fmtIn(parseAmount(form.monto));form.total=fmtIn(parseAmount(form.monto)*parseInt(form.cuotas,10));renderModal()}return}
   if(id==='f-total'){captureForm();var tt=parseAmount(form.total),nc=parseInt(form.cuotas,10);if(tt>0&&nc>0){form.monto=fmtIn(Math.round(tt/nc*100)/100);form.total=fmtIn(tt);renderModal()}return}
-  if(id==='f-later'||id==='f-dia'||id==='f-desc'||id==='f-tarjeta'){updatePreview();return}
+  if(id==='f-later'||id==='f-dia'||id==='f-desc'||id==='f-tarjeta'||id==='f-ef'){updatePreview();return}
   if(id==='f-newfija'){form.newFija=el.checked;return}
   if(id==='f-newah'){form.newAh=el.checked;return}
   /* período */

@@ -69,57 +69,89 @@ function pendingPast(rows,onlyAh){
 
 /* ---------- balance (proyección y matriz mensual) ---------- */
 var openMonths={};
+var balCanal='all'; // 'all' | 'efectivo' | 'banco'
+function balSeg(){
+  return '<div class="cnl"><span class="k">Ver el balance en:</span><div class="seg" role="group" aria-label="Ver por efectivo u homebanking">'+['all','efectivo','banco'].map(function(c){return '<button type="button" data-bcanal="'+c+'" aria-pressed="'+(balCanal===c)+'">'+CANALES[c]+'</button>'}).join('')+'</div></div>';
+}
+/* Cuadro del período: general, efectivo y homebanking lado a lado. */
+function balCmp(rows){
+  var T=canalTotales(rows),cols=['all','efectivo','banco'],h;
+  h='<div class="card"><div class="card-h"><h3>General, efectivo y homebanking</h3></div><div class="sub">Totales del período elegido. Todo lo que no es efectivo (transferencia, débito, tarjeta o sin medio de pago) cuenta como homebanking.</div>';
+  h+='<div class="scroll"><table class="cmp"><thead><tr><th></th>'+cols.map(function(c){return '<th>'+CANALES[c]+'</th>'}).join('')+'</tr></thead><tbody>';
+  [['ing','Ingresos'],['gas','Gastos'],['ah','Ahorro']].forEach(function(f){h+='<tr><td>'+f[1]+'</td>'+cols.map(function(c){return '<td>'+money(T[c][f[0]])+'</td>'}).join('')+'</tr>'});
+  h+='<tr><td>Egresos en total <small class="note">gastos + ahorro</small></td>'+cols.map(function(c){return '<td>'+money(T[c].gas+T[c].ah)+'</td>'}).join('')+'</tr>';
+  h+='<tr class="tot"><td>Queda libre</td>'+cols.map(function(c){var v=T[c].res;return '<td class="'+(v>=0?'pos':'neg')+'">'+money(v)+'</td>'}).join('')+'</tr></tbody></table></div>';
+  ['efectivo','banco'].forEach(function(c){
+    if(T[c].res<-0.5)h+='<p class="note neg" style="margin:8px 0 0">En '+CANALES[c].toLowerCase()+' los egresos superan a los ingresos por '+money(-T[c].res)+'.'+(c==='efectivo'?' Vas a necesitar sacar efectivo del banco.':' Vas a necesitar pasar plata de efectivo al banco.')+'</p>';
+  });
+  return h+'</div>';
+}
 function renderBalance(){
-  var C=compute(),rows=C.rows,c=S.config,el=$('#v-balance');
-  var first=rows[0],last=rows[rows.length-1];
-  var worst=rows.reduce(function(a,b){return b.res<a.res?b:a});
+  var C=compute(),rows=C.rows,c=S.config,el=$('#v-balance'),cn=balCanal,V=function(r){return canalRow(r,cn)},tag=cn==='all'?'':' · '+CANALES[cn];
+  var first=rows[0],last=rows[rows.length-1],f0=V(first);
+  var worst=rows.reduce(function(a,b){return V(b).res<V(a).res?b:a});
   var negs=rows.filter(function(r){return r.sob<0});
-  var h=pageHead('Balance','Proyección de ingresos, gastos y ahorro mes a mes. Tocá un mes para ver su detalle.','<button class="btn ghost" type="button" data-act="csv">'+ic('download')+'Descargar CSV</button>');
-  var totIng=sumBy(rows,function(r){return r.ingTot}),totGas=sumBy(rows,function(r){return r.gas}),totAh=sumBy(rows,function(r){return r.ah}),totRes=sumBy(rows,function(r){return r.res});
+  var h=pageHead('Balance','Proyección de ingresos, gastos y ahorro mes a mes, en general y por efectivo y homebanking. Tocá un mes para ver su detalle.','<button class="btn ghost" type="button" data-act="csv">'+ic('download')+'Descargar CSV</button>');
+  var totIng=sumBy(rows,function(r){return V(r).ingTot}),totGas=sumBy(rows,function(r){return V(r).gas}),totAh=sumBy(rows,function(r){return V(r).ah}),totRes=sumBy(rows,function(r){return V(r).res});
   var monthOpts=function(sel){return C.all.map(function(r){return '<option value="'+idxToYm(r.idx)+'"'+(r.idx===sel?' selected':'')+'>'+esc(labL(r.idx))+'</option>'}).join('')};
-  h+='<div class="card proj"><div class="toolbar tight"><h3 class="ptitle sm">Ingresos proyectados</h3>';
+  h+=balSeg();
+  h+='<div class="card proj"><div class="toolbar tight"><h3 class="ptitle sm">Ingresos proyectados'+esc(tag)+'</h3>';
   h+='<label class="inl">Desde <select id="w-desde">'+monthOpts(C.from)+'</select></label><label class="inl">Hasta <select id="w-hasta">'+monthOpts(C.to)+'</select></label>';
   h+='<div class="seg" role="group" aria-label="Período rápido">'+[3,6,12,24].map(function(n){return '<button type="button" data-win="'+n+'">'+n+' meses</button>'}).join('')+'</div></div>';
   h+='<div class="projgrid"><div><div class="k">Total de ingresos de '+esc(labL(first.idx))+' a '+esc(labL(last.idx))+'</div><div class="big pos">'+money(totIng)+'</div><div class="s">'+rows.length+(rows.length===1?' mes':' meses')+' · promedio '+money(totIng/rows.length)+' por mes</div></div>';
   h+='<div><div class="k">Gastos del período</div><div class="big">'+money(totGas)+'</div><div class="s">Promedio '+money(totGas/rows.length)+' por mes</div></div>';
   h+='<div><div class="k">Ahorro planificado</div><div class="big acc">'+money(totAh)+'</div><div class="s">Egreso destinado a ahorrar</div></div>';
-  h+='<div><div class="k">Queda libre</div><div class="big '+(totRes>=0?'pos':'neg')+'">'+money(totRes)+'</div><div class="s">Ingresos − gastos − ahorro</div></div></div>';
-  if(C.ingCats.length){
-    h+='<div class="brk"><div class="k" style="margin-bottom:6px;font-size:12.5px;color:var(--muted)">De dónde vienen los ingresos</div>';
-    C.ingCats.forEach(function(x){var pc=totIng>0?x.total/totIng*100:0;h+='<div class="brk-row"><span>'+esc(x.cat)+'</span>'+progress(pc/100,'pos')+'<b>'+money(x.total)+'</b><small>'+Math.round(pc)+'%</small></div>'});
+  h+='<div><div class="k">Queda libre'+esc(tag)+'</div><div class="big '+(totRes>=0?'pos':'neg')+'">'+money(totRes)+'</div><div class="s">Ingresos − gastos − ahorro</div></div></div>';
+  var ingCats=cn==='all'?C.ingCats:(function(){
+    var o={};rows.forEach(function(r){var b=V(r).ingBy;Object.keys(b).forEach(function(k){o[k]=(o[k]||0)+b[k]})});
+    return Object.keys(o).filter(function(k){return o[k]>0}).map(function(k){return {cat:k,total:o[k]}}).sort(function(a,b){return b.total-a.total});
+  })();
+  if(ingCats.length){
+    h+='<div class="brk"><div class="k" style="margin-bottom:6px;font-size:12.5px;color:var(--muted)">De dónde vienen los ingresos'+esc(tag)+'</div>';
+    ingCats.forEach(function(x){var pc=totIng>0?x.total/totIng*100:0;h+='<div class="brk-row"><span>'+esc(x.cat)+'</span>'+progress(pc/100,'pos')+'<b>'+money(x.total)+'</b><small>'+Math.round(pc)+'%</small></div>'});
     h+='</div>';
-  }else{h+='<div class="note">No hay ingresos cargados en este período. Agregalos en Movimientos.</div>'}
+  }else{h+='<div class="note">No hay ingresos'+(cn==='all'?'':' en '+CANALES[cn].toLowerCase())+' cargados en este período. Agregalos en Movimientos.</div>'}
   h+='</div>';
+  h+=balCmp(rows);
   if(negs.length)h+='<div class="alerts"><div class="alert">'+ic('alert')+'<span>En '+negs.slice(0,3).map(function(r){return labL(r.idx)}).join(', ')+(negs.length>3?' y '+(negs.length-3)+' meses más':'')+' tus gastos, tu ahorro y tu caja de uso superan lo que ingresa. Mirá el detalle del mes en la tabla.</span></div></div>';
   h+='<div class="tiles" style="margin-top:14px">';
-  h+=kpi('wallet','Libre en '+labL(first.idx),money(first.res),'Ingresa '+money(first.ingTot)+' · gastos '+money(first.gas)+' · ahorro '+money(first.ah),first.res>=0?'pos':'neg');
-  h+=kpi('coins','Ahorro total proyectado a '+labL(last.idx),money(last.acc),'Parte de '+money(c.ahorro)+', suma tus ahorros planificados'+(c.sobrante!==false?' y lo que sobra':''),'','pos');
+  h+=kpi('wallet','Libre en '+labL(first.idx)+tag,money(f0.res),'Ingresa '+money(f0.ingTot)+' · gastos '+money(f0.gas)+' · ahorro '+money(f0.ah),f0.res>=0?'pos':'neg');
+  h+=kpi('coins','Ahorro total proyectado a '+labL(last.idx),money(last.acc),'Parte de '+money(c.ahorro)+', suma tus ahorros planificados'+(c.sobrante!==false?' y lo que sobra':'')+' (general)','','pos');
   h+=kpi('card','Deuda en cuotas pendiente',money(C.debt),(C.lastIdx>=0?'Sin cuotas desde '+esc(labL(C.lastIdx+1)):'No tenés cuotas pendientes')+' (después de este mes)','','neg');
-  h+=kpi('alert','Mes más ajustado',esc(labL(worst.idx)),'Libre '+money(worst.res),worst.res>=0?'':'neg');
+  h+=kpi('alert','Mes más ajustado'+tag,esc(labL(worst.idx)),'Libre '+money(V(worst).res),V(worst).res>=0?'':'neg');
   h+='</div>';
-  h+='<div class="cols c-2"><div class="card"><div class="card-h"><h3>Ingresos y egresos</h3></div><div class="sub">Lo que entra y lo que sale, ahorro incluido</div>'+legendHtml([{label:'Ingresos',color:'var(--bar-in)'},{label:'Egresos',color:'var(--bar-out)'}])+barChart(rows)+'</div>';
-  h+='<div class="card"><div class="card-h"><h3>Ahorro acumulado</h3></div><div class="sub">Plan después de gastos, ahorros y caja de uso. Los rombos son tus metas.</div>'+lineChart(rows)+'</div></div>';
-  h+='<div class="phead sub"><div><h3 class="ptitle sm">Balance mes a mes</h3></div></div>';
-  h+='<div class="scroll"><table class="bal"><thead><tr><th>Mes</th><th>Ingresos</th><th>Extras</th><th>Gastos</th><th>Ahorro</th><th>Libre</th><th>Caja de uso</th><th>Sobrante</th><th>Ahorro acumulado</th>';
-  C.cats.forEach(function(k,i){h+='<th'+(i===0?' class="sep"':'')+'>'+esc(k)+(isAh(k)?' <span class="pill mute">ahorro</span>':'')+'</th>'});
+  var barRows=rows.map(function(r){var v=V(r);return Object.assign({},r,{ingTot:v.ingTot,'egr$':v['egr$']})});
+  h+='<div class="cols c-2"><div class="card"><div class="card-h"><h3>Ingresos y egresos'+esc(tag)+'</h3></div><div class="sub">Lo que entra y lo que sale, ahorro incluido</div>'+legendHtml([{label:'Ingresos',color:'var(--bar-in)'},{label:'Egresos',color:'var(--bar-out)'}])+barChart(barRows)+'</div>';
+  h+='<div class="card"><div class="card-h"><h3>Ahorro acumulado</h3></div><div class="sub">Plan después de gastos, ahorros y caja de uso (general). Los rombos son tus metas.</div>'+lineChart(rows)+'</div></div>';
+  h+='<div class="phead sub"><div><h3 class="ptitle sm">Balance mes a mes'+esc(tag)+'</h3></div></div>';
+  var cats=cn==='all'?C.cats:C.cats.filter(function(k){return rows.some(function(r){return V(r).byCat[k]>0})});
+  h+='<div class="scroll"><table class="bal"><thead><tr><th>Mes</th><th>Ingresos</th><th>Extras</th><th>Gastos</th><th>Ahorro</th><th>Libre'+(cn==='all'?' general':'')+'</th>';
+  if(cn==='all')h+='<th>Libre efectivo</th><th>Libre homebanking</th><th>Caja de uso</th><th>Sobrante</th><th>Ahorro acumulado</th>';
+  cats.forEach(function(k,i){h+='<th'+(i===0?' class="sep"':'')+'>'+esc(k)+(isAh(k)?' <span class="pill mute">ahorro</span>':'')+'</th>'});
   h+='</tr></thead><tbody>';
-  var span=9+C.cats.length;
+  var span=6+(cn==='all'?5:0)+cats.length,lib=function(v){return '<td class="'+(v>=0?'pos':'neg')+'"><b>'+money(v)+'</b></td>'};
   rows.forEach(function(r){
-    var open=!!openMonths[r.idx],full=r.nL>0&&r.nC===r.nL;
-    h+='<tr class="row'+(open?' open':'')+(r.idx===NOW?' now':'')+'" data-tg="bal:'+r.idx+'" tabindex="0" role="button" aria-expanded="'+open+'"><td><span class="chev">'+ic('chev')+'</span>'+esc(labL(r.idx))+(full?' <span class="pos" title="Mes confirmado">✓</span>':'')+'</td><td>'+money(r.ingFijo)+'</td><td>'+(r.extras?money(r.extras):'<span class="note">–</span>')+'</td><td>'+money(r.gas)+'</td><td>'+(r.ah?money(r.ah):'<span class="note">–</span>')+'</td><td class="'+(r.res>=0?'pos':'neg')+'"><b>'+money(r.res)+'</b></td><td>'+money(r.uso)+'</td><td class="'+(r.sob>=0?'pos':'neg')+'">'+money(r.sob)+'</td><td><b>'+money(r.acc)+'</b></td>';
-    C.cats.forEach(function(k,i){var v=r.byCat[k];h+='<td'+(i===0?' class="sep"':'')+'>'+(v?money(v):'<span class="note">–</span>')+'</td>'});
+    var open=!!openMonths[r.idx],full=r.nL>0&&r.nC===r.nL,v=V(r);
+    h+='<tr class="row'+(open?' open':'')+(r.idx===NOW?' now':'')+'" data-tg="bal:'+r.idx+'" tabindex="0" role="button" aria-expanded="'+open+'"><td><span class="chev">'+ic('chev')+'</span>'+esc(labL(r.idx))+(full?' <span class="pos" title="Mes confirmado">✓</span>':'')+'</td><td>'+money(v.ingFijo)+'</td><td>'+(v.extras?money(v.extras):'<span class="note">–</span>')+'</td><td>'+money(v.gas)+'</td><td>'+(v.ah?money(v.ah):'<span class="note">–</span>')+'</td>'+lib(v.res);
+    if(cn==='all')h+=lib(r.can.efectivo.res)+lib(r.can.banco.res)+'<td>'+money(r.uso)+'</td><td class="'+(r.sob>=0?'pos':'neg')+'">'+money(r.sob)+'</td><td><b>'+money(r.acc)+'</b></td>';
+    cats.forEach(function(k,i){var x=v.byCat[k];h+='<td'+(i===0?' class="sep"':'')+'>'+(x?money(x):'<span class="note">–</span>')+'</td>'});
     h+='</tr>';
     if(open){
-      h+='<tr class="detail"><td colspan="'+span+'"><div class="dbox"><div><h3>Ingresos</h3>';
-      h+=r.ing.length?detailGroups(r.ing,true):'<div class="note">Sin ingresos cargados</div>';
-      h+='</div><div><h3>Egresos <small class="note">tocá una categoría para abrirla</small></h3>';
-      h+=r.egr.length?detailGroups(r.egr,false):'<div class="note">Sin egresos cargados</div>';
+      var fl=function(list){return cn==='all'?list:list.filter(function(x){return x.part[cn]>0.005}).map(function(x){return Object.assign({},x,{monto:x.part[cn],real:x.monto>0?x.real*x.part[cn]/x.monto:x.real})})},li=fl(r.ing),le=fl(r.egr);
+      h+='<tr class="detail"><td colspan="'+span+'"><div class="dbox"><div><h3>Ingresos'+esc(tag)+'</h3>';
+      h+=li.length?detailGroups(li,true):'<div class="note">Sin ingresos cargados</div>';
+      h+='</div><div><h3>Egresos'+esc(tag)+' <small class="note">tocá una categoría para abrirla</small></h3>';
+      h+=le.length?detailGroups(le,false):'<div class="note">Sin egresos cargados</div>';
       h+='</div><div style="grid-column:1/-1"><a href="#real" data-goreal="'+r.idx+'">Confirmar este mes en Plan vs real →</a></div></div></td></tr>';
     }
   });
   h+='</tbody></table></div>';
   el.innerHTML=h;
 }
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-bcanal]');
+  if(b){balCanal=b.getAttribute('data-bcanal');renderBalance()}
+});
 function detailLine(x){
   return '<div class="dl"><span>'+esc(x.it.desc||x.it.cat)+' <small>'+esc(x.it.cat)+' · '+cuotaTxt(x)+(x.done?' · ✓ confirmado':'')+'</small></span><b>'+moneyX(x.done?x.real:x.monto)+'</b></div>';
 }
