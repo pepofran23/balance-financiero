@@ -247,6 +247,9 @@ details.plan summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(-
 #modal3 .modal-back{z-index:80}#modal3 .modal{z-index:81}
 #modal4 .modal-back{z-index:90}#modal4 .modal{z-index:91}
 .card.pot .dl .cin{width:130px}
+table.mc td.r,table.mc th.r{text-align:right;white-space:nowrap}
+table.mc td.now,table.mc th.now{background:var(--accent-soft)}
+table.mc tr.tot td{border-top:2px solid var(--line)}
 .f-lab{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:500}
 .cnl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 .cnl .k{font-size:13px;color:var(--muted)}
