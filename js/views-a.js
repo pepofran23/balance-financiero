@@ -17,16 +17,16 @@ function deltaChip(cur,prev,goodUp){
   var good=goodUp?d>0:d<0;
   return '<span class="delta '+(good?'pos':'neg')+'">'+ic(d>0?'up':'down')+Math.abs(Math.round(d*100))+'% vs mes anterior</span>';
 }
-function periodBar(){
-  var rg=modelRange(),y0=Math.floor(rg[0]/12),y1=Math.floor(rg[1]/12),mo='',yo='',i;
-  for(i=0;i<12;i++)mo+='<option value="'+i+'"'+(i===selIdx%12?' selected':'')+'>'+MESES_L[i].charAt(0).toUpperCase()+MESES_L[i].slice(1)+'</option>';
+function periodBar(min){
+  var rg=modelRange(),lo=min==null?rg[0]:Math.max(rg[0],min),y0=Math.floor(lo/12),y1=Math.floor(rg[1]/12),mo='',yo='',i;
+  for(i=(Math.floor(selIdx/12)===y0?lo%12:0);i<12;i++)mo+='<option value="'+i+'"'+(i===selIdx%12?' selected':'')+'>'+MESES_L[i].charAt(0).toUpperCase()+MESES_L[i].slice(1)+'</option>';
   for(i=y0;i<=y1;i++)yo+='<option value="'+i+'"'+(i===Math.floor(selIdx/12)?' selected':'')+'>'+i+'</option>';
-  return '<div class="period" role="group" aria-label="Período"><button class="icon-btn" type="button" data-per="prev" aria-label="Mes anterior"'+(selIdx<=rg[0]?' disabled':'')+'>'+ic('left')+'</button>'
+  return '<div class="period" role="group" aria-label="Período"><button class="icon-btn" type="button" data-per="prev" aria-label="Mes anterior"'+(selIdx<=lo?' disabled':'')+'>'+ic('left')+'</button>'
     +'<select id="per-m" aria-label="Mes">'+mo+'</select><select id="per-y" aria-label="Año">'+yo+'</select>'
     +'<button class="icon-btn" type="button" data-per="next" aria-label="Mes siguiente"'+(selIdx>=rg[1]?' disabled':'')+'>'+ic('right')+'</button>'
     +(selIdx!==NOW?'<button class="btn ghost sm" type="button" data-per="today">Hoy</button>':'')+'</div>';
 }
-function setPeriod(i){selIdx=clampIdx(i);renderAll()}
+function setPeriod(i){selIdx=clampIdx(i);if(currentTab()==='movimientos'&&!mv.past)selIdx=Math.max(selIdx,NOW);renderAll()}
 function dayTxt(idx,dia){return dia>0?String(Math.min(dia,dim(idx))).padStart(2,'0')+'/'+String(idx%12+1).padStart(2,'0'):'–'}
 function dueTxt(d){
   if(d.state==='pagado')return pill('Pagado','pos');
@@ -120,13 +120,15 @@ function renderDashboard(){
 }
 
 /* ---------- movimientos ---------- */
-var mv={mode:'mes',scope:'mes',tipo:'todos',cat:'',pago:'',q:'',cmode:'meses',cdesde:NOW,chasta:NOW+2};
+var mv={mode:'mes',scope:'mes',tipo:'todos',cat:'',pago:'',q:'',cmode:'meses',cdesde:NOW,chasta:NOW+2,past:false};
+/* Movimientos arranca en el mes en curso; los meses anteriores solo aparecen si lo pedís (para editar). */
+function mvMin(){var a=modelRange()[0];return mv.past?a:Math.max(a,NOW)}
 var openCats={};
 function renderMov(){
   var el=$('#v-movimientos'),h='';
-  selIdx=clampIdx(selIdx);
+  selIdx=Math.max(clampIdx(selIdx),mvMin());
   h+=pageHead('Movimientos','Ingresos, egresos, cuotas y ahorros. Editá una serie y cambia desde el mes que elijas.','<button class="btn ghost" type="button" data-act="new-card">'+ic('upload')+'Resumen de tarjeta</button><button class="btn" type="button" data-act="new-mov">'+ic('plus')+'Nuevo movimiento</button>');
-  h+='<div class="toolbar"><div class="seg" role="group" aria-label="Vista"><button type="button" data-mvmode="mes" aria-pressed="'+(mv.mode==='mes')+'">Lista</button><button type="button" data-mvmode="cat" aria-pressed="'+(mv.mode==='cat')+'">Por categoría</button></div></div>';
+  h+='<div class="toolbar"><div class="seg" role="group" aria-label="Vista"><button type="button" data-mvmode="mes" aria-pressed="'+(mv.mode==='mes')+'">Lista</button><button type="button" data-mvmode="cat" aria-pressed="'+(mv.mode==='cat')+'">Por categoría</button></div><label class="inl" title="Por defecto se muestra desde el mes en curso"><input type="checkbox" id="mv-past"'+(mv.past?' checked':'')+'> Ver meses anteriores (para editar)</label></div>';
   if(mv.mode==='mes')h+='<div id="mv-list"></div>';
   else{
     h+=mcToolbar();
@@ -141,10 +143,10 @@ function renderMov(){
 }
 function lineTipo(x){return x.it.tipo==='ingreso'?'ingreso':(x.ah?'ahorro':'egreso')}
 function mvLines(){
-  var rg=modelRange(),a,b;
-  if(mv.scope==='mes'){a=b=selIdx}
-  else if(mv.scope==='anio'){var y=Math.floor(selIdx/12);a=Math.max(rg[0],y*12);b=Math.min(rg[1],y*12+11)}
-  else{a=rg[0];b=rg[1]}
+  var rg=modelRange(),lo=mvMin(),a,b;
+  if(mv.scope==='mes'){a=b=Math.max(selIdx,lo)}
+  else if(mv.scope==='anio'){var y=Math.floor(selIdx/12);a=Math.max(lo,y*12);b=Math.min(rg[1],y*12+11)}
+  else{a=lo;b=rg[1]}
   var q=normTxt(mv.q),out=[];
   for(var i=a;i<=b;i++){
     var r=rowAt(i);if(!r)continue;
@@ -165,7 +167,7 @@ function renderMvList(){
   var lines=mvLines(),h='',multi=mv.scope!=='mes';
   var allCatsNames=allCats('ingreso').concat(allCats('egreso').filter(function(n){return allCats('ingreso').indexOf(n)<0}));
   h+='<div class="filters card flat">';
-  h+='<div class="fl-row">'+(mv.scope==='mes'?periodBar():'<span class="note">'+(mv.scope==='anio'?'Año '+Math.floor(selIdx/12):'Todos los meses calculados')+'</span>')+'</div>';
+  h+='<div class="fl-row">'+(mv.scope==='mes'?periodBar(mvMin()):'<span class="note">'+(mv.scope==='anio'?'Año '+Math.floor(selIdx/12):(mv.past?'Todos los meses calculados':'Desde '+esc(labL(mvMin()))+' en adelante'))+'</span>')+'</div>';
   h+='<div class="fl-row"><label class="f sm">Período<select id="mv-scope"><option value="mes"'+(mv.scope==='mes'?' selected':'')+'>Un mes</option><option value="anio"'+(mv.scope==='anio'?' selected':'')+'>Todo el año</option><option value="todo"'+(mv.scope==='todo'?' selected':'')+'>Todos los meses</option></select></label>';
   h+='<label class="f sm">Tipo<select id="mv-tipo">'+[['todos','Todos'],['ingreso','Ingresos'],['egreso','Egresos'],['ahorro','Ahorros']].map(function(x){return '<option value="'+x[0]+'"'+(mv.tipo===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label>';
   h+='<label class="f sm">Categoría<select id="mv-cat"><option value="">Todas</option>'+allCatsNames.map(function(n){return '<option'+(mv.cat===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select></label>';
@@ -202,12 +204,12 @@ function itemRow(i){
 }
 /* Rango de meses elegido para «Por categoría» (dentro del modelo y de hasta 24 meses). */
 function mcRange(){
-  var rg=modelRange(),a=Math.max(rg[0],Math.min(mv.cdesde,rg[1])),b=Math.max(a,Math.min(mv.chasta,rg[1])),cut=false;
+  var rg=modelRange(),a=Math.max(mvMin(),Math.min(mv.cdesde,rg[1])),b=Math.max(a,Math.min(mv.chasta,rg[1])),cut=false;
   if(b-a>23){b=a+23;cut=true}
   return {a:a,b:b,cut:cut};
 }
 function mcToolbar(){
-  var rg=modelRange(),R=mcRange(),opts=function(sel){var o='';for(var i=rg[0];i<=rg[1];i++)o+='<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(labL(i))+'</option>';return o};
+  var rg=modelRange(),R=mcRange(),opts=function(sel){var o='';for(var i=mvMin();i<=rg[1];i++)o+='<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(labL(i))+'</option>';return o};
   var h='<div class="toolbar"><div class="seg" role="group" aria-label="Cómo verlo"><button type="button" data-cmode="meses" aria-pressed="'+(mv.cmode!=='detalle')+'">Por meses</button><button type="button" data-cmode="detalle" aria-pressed="'+(mv.cmode==='detalle')+'">Detalle de cuotas</button></div>';
   if(mv.cmode!=='detalle'){
     h+='<label class="inl">Desde <select id="mc-desde" aria-label="Desde qué mes">'+opts(R.a)+'</select></label><label class="inl">Hasta <select id="mc-hasta" aria-label="Hasta qué mes">'+opts(R.b)+'</select></label>';
@@ -269,7 +271,7 @@ function renderMovTable(){
     if(mv.tipo==='egreso'&&sec[1]===true)return;
     var list=catList(t).filter(function(c){return sec[1]===null||!!c.ahorro===sec[1]});
     var groups=list.map(function(c){
-      return {cat:c.name,fija:c.fija,ah:!!c.ahorro,items:S.items.filter(function(i){return i.tipo===t&&i.cat===c.name&&(!q||normTxt(i.cat+' '+(i.desc||'')+' '+(i.tarjeta||'')).indexOf(q)>-1)}).sort(function(a,b){return ym(a.inicio)-ym(b.inicio)})};
+      return {cat:c.name,fija:c.fija,ah:!!c.ahorro,items:S.items.filter(function(i){return i.tipo===t&&i.cat===c.name&&(mv.past||!(i.cuotas>0&&finOf(i,NOW).est==='terminada'))&&(!q||normTxt(i.cat+' '+(i.desc||'')+' '+(i.tarjeta||'')).indexOf(q)>-1)}).sort(function(a,b){return ym(a.inicio)-ym(b.inicio)})};
     });
     if(q)groups=groups.filter(function(g){return g.items.length});
     if(!groups.length)return;
@@ -298,13 +300,14 @@ document.addEventListener('click',function(e){
   if(b){
     var k=b.getAttribute('data-mcq'),rg=modelRange();
     if(k==='now'){mv.cdesde=mv.chasta=NOW}
-    else if(k==='year'){var y=Math.floor(NOW/12);mv.cdesde=Math.max(rg[0],y*12);mv.chasta=Math.min(rg[1],y*12+11)}
+    else if(k==='year'){var y=Math.floor(NOW/12);mv.cdesde=Math.max(mvMin(),y*12);mv.chasta=Math.min(rg[1],y*12+11)}
     else{mv.cdesde=NOW;mv.chasta=Math.min(rg[1],NOW+parseInt(k,10)-1)}
     renderMov();
   }
 });
 document.addEventListener('change',function(e){
   var id=e.target.id;
+  if(id==='mv-past'){mv.past=e.target.checked;if(!mv.past){selIdx=Math.max(selIdx,NOW);mv.cdesde=Math.max(mv.cdesde,NOW);mv.chasta=Math.max(mv.chasta,mv.cdesde)}renderMov();return}
   if(id==='mc-desde'){mv.cdesde=parseInt(e.target.value,10);if(mv.chasta<mv.cdesde)mv.chasta=mv.cdesde;renderMov()}
   else if(id==='mc-hasta'){mv.chasta=parseInt(e.target.value,10);if(mv.cdesde>mv.chasta)mv.cdesde=mv.chasta;renderMov()}
 });
